@@ -1,4 +1,4 @@
-﻿from fastapi import APIRouter, HTTPException, Depends, status
+from fastapi import APIRouter, HTTPException, Depends, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from models.models import UserCreate, LoginRequest, Token, UpdateUserRequest, ChangePasswordRequest, GoogleLoginRequest
 from database.connection import get_database
@@ -7,22 +7,20 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from datetime import datetime
 import httpx
 from decouple import config
+from google.oauth2 import id_token
+from google.auth.transport import requests
 
 router = APIRouter()
 security = HTTPBearer()
 
 GOOGLE_CLIENT_ID = config('GOOGLE_CLIENT_ID', default='')
-GOOGLE_TOKEN_INFO_URL = 'https://oauth2.googleapis.com/tokeninfo'
 
-async def verify_google_token(id_token: str) -> dict:
-    async with httpx.AsyncClient(timeout=10) as client:
-        response = await client.get(GOOGLE_TOKEN_INFO_URL, params={"id_token": id_token})
-    if response.status_code != 200:
+async def verify_google_token(token: str) -> dict:
+    try:
+        idinfo = id_token.verify_oauth2_token(token, requests.Request(), GOOGLE_CLIENT_ID)
+        return idinfo
+    except ValueError:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid Google token")
-    payload = response.json()
-    if GOOGLE_CLIENT_ID and payload.get('aud') != GOOGLE_CLIENT_ID:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Google token client mismatch")
-    return payload
 
 async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> str:
     """Dependency to get current authenticated user."""
@@ -150,7 +148,7 @@ async def login(user_credentials: LoginRequest, db: AsyncIOMotorDatabase = Depen
     access_token = create_access_token(data={"sub": user["username"]})
     return {"access_token": access_token, "token_type": "bearer"}
 
-@router.post("/google-login", response_model=Token)
+@router.post("/google", response_model=Token)
 async def google_login(google_data: GoogleLoginRequest, db: AsyncIOMotorDatabase = Depends(get_database)):
     """Verify Google token and create or login user."""
     payload = await verify_google_token(google_data.token)

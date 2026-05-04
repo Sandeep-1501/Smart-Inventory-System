@@ -1,17 +1,19 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+import os
+
+# Load environment variables from .env file FIRST
+from dotenv import load_dotenv
+load_dotenv()
+
 from routes.auth import router as auth_router
 from routes.products import router as products_router
 from routes.sales import router as sales_router
 from routes.dashboard import router as dashboard_router
 from routes.reports import router as reports_router
+from routes.chat import router as chat_router
 from database.connection import connect_to_mongo, close_mongo_connection
 from decouple import config
-import os
-
-# Load environment variables from .env file
-from dotenv import load_dotenv
-load_dotenv()
 
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
@@ -28,10 +30,17 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
+# Parse ALLOWED_ORIGINS from env if available
+allowed_origins_env = os.getenv("ALLOWED_ORIGINS")
+if allowed_origins_env:
+    allow_origins = [origin.strip() for origin in allowed_origins_env.split(",") if origin.strip()]
+else:
+    allow_origins = ["http://localhost:5173", "http://localhost:3000", "http://127.0.0.1:5173"]
+
 # CORS middleware to allow frontend connection
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=allow_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -43,6 +52,7 @@ app.include_router(products_router, prefix="/products", tags=["Products"])
 app.include_router(sales_router, prefix="/sales", tags=["Sales"])
 app.include_router(dashboard_router, prefix="/dashboard", tags=["Dashboard"])
 app.include_router(reports_router, prefix="/reports", tags=["Reports"])
+app.include_router(chat_router, prefix="/chat", tags=["Chat"])
 
 # Root endpoint
 @app.get("/")

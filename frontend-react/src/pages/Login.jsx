@@ -1,4 +1,4 @@
-﻿import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/api';
 import { toast } from 'react-toastify';
@@ -41,6 +41,14 @@ const Login = () => {
         client_id: googleClientId,
         callback: handleGoogleCredentialResponse,
       });
+      
+      const googleBtn = document.getElementById("googleBtn");
+      if (googleBtn) {
+        window.google.accounts.id.renderButton(
+          googleBtn,
+          { theme: "outline", size: "large", text: "continue_with" }
+        );
+      }
       setGoogleReady(true);
     };
 
@@ -67,8 +75,8 @@ const Login = () => {
 
     setLoading(true);
     try {
-      const googleProfile = parseJwt(response.credential);
       const res = await authService.googleLogin({ token: response.credential });
+      const googleProfile = parseJwt(response.credential);
       const userData = {
         name: googleProfile?.name || googleProfile?.email || 'Google User',
         email: googleProfile?.email || '',
@@ -82,19 +90,6 @@ const Login = () => {
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleGoogleSignIn = () => {
-    const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
-    if (!googleClientId) {
-      toast.error('Google sign-in is not configured. Add VITE_GOOGLE_CLIENT_ID in frontend .env.');
-      return;
-    }
-    if (!googleReady || !window.google?.accounts?.id) {
-      toast.error('Google Identity Services is still loading. Please try again in a moment.');
-      return;
-    }
-    window.google.accounts.id.prompt();
   };
 
   const validateEmail = (email) => {
@@ -261,17 +256,9 @@ const Login = () => {
         </div>
 
         <div className="space-y-4">
-          <button
-            type="button"
-            onClick={handleGoogleSignIn}
-            disabled={!import.meta.env.VITE_GOOGLE_CLIENT_ID || loading}
-            className="w-full inline-flex justify-center items-center gap-3 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-slate-900 text-gray-700 dark:text-gray-100 py-3 px-4 text-sm font-semibold shadow-sm hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors"
-          >
-            <LogIn className="h-5 w-5 text-primary-600" />
-            {loading ? 'Processing...' : 'Continue with Google'}
-          </button>
+          <div id="googleBtn" className="w-full flex justify-center"></div>
           {!import.meta.env.VITE_GOOGLE_CLIENT_ID && (
-            <p className="mt-2 text-xs text-red-500">
+            <p className="mt-2 text-xs text-red-500 text-center">
               Google login is not configured. Set <span className="font-semibold">VITE_GOOGLE_CLIENT_ID</span> in your frontend `.env`.
             </p>
           )}

@@ -34,7 +34,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
-    sessionStorage.clear();
+    localStorage.clear();
     setUser(null);
     navigate('/login');
   };

@@ -20,18 +20,33 @@ async def calculate_daily_summary(db: AsyncIOMotorDatabase, user_id: str) -> dic
     active_count = 0
 
     def calculate_product_status(product: dict) -> str:
-        if product["quantity"] == 0:
-            return "OUT_OF_STOCK"
+        try:
+            qty = product.get("quantity", 0)
+            if qty == 0:
+                return "OUT_OF_STOCK"
 
-        expiry_date = datetime.fromisoformat(product["expiry_date"])
-        now = datetime.utcnow()
-        days_until_expiry = (expiry_date - now).days
+            expiry_str = product.get("expiry_date", "")
+            if not expiry_str:
+                return "ACTIVE"
 
-        if days_until_expiry < 0:
-            return "EXPIRED"
-        elif days_until_expiry <= 7:
-            return "NEAR_EXPIRY"
-        else:
+            try:
+                clean_date = expiry_str.replace("Z", "+00:00") if "Z" in expiry_str else expiry_str
+                expiry_date = datetime.fromisoformat(clean_date)
+            except ValueError:
+                return "ACTIVE"
+
+            now = datetime.utcnow()
+            if expiry_date.tzinfo is not None:
+                expiry_date = expiry_date.replace(tzinfo=None)
+
+            days_until_expiry = (expiry_date - now).days
+            if days_until_expiry < 0:
+                return "EXPIRED"
+            elif days_until_expiry <= 7:
+                return "NEAR_EXPIRY"
+            else:
+                return "ACTIVE"
+        except Exception:
             return "ACTIVE"
 
     async for product in db.products.find({"user_id": user_id}):
@@ -39,21 +54,21 @@ async def calculate_daily_summary(db: AsyncIOMotorDatabase, user_id: str) -> dic
         status = calculate_product_status(product)
 
         # Total investment (cost price * quantity)
-        total_investment += product["cost_price"] * product["quantity"]
+        total_investment += product.get("cost_price", 0.0) * product.get("quantity", 0)
 
         if status == "EXPIRED":
             expired_count += 1
-            expiry_loss += product["cost_price"] * product["quantity"]
+            expiry_loss += product.get("cost_price", 0.0) * product.get("quantity", 0)
         elif status == "NEAR_EXPIRY":
             near_expiry_count += 1
-            remaining_value += product["retail_price"] * product["quantity"]
+            remaining_value += product.get("retail_price", product.get("price", 0.0)) * product.get("quantity", 0)
         elif status == "ACTIVE":
             active_count += 1
-            remaining_value += product["retail_price"] * product["quantity"]
+            remaining_value += product.get("retail_price", product.get("price", 0.0)) * product.get("quantity", 0)
 
     # Get total revenue from sales for this user
     async for sale in db.sales.find({"user_id": user_id}):
-        total_revenue += sale["total_amount"]
+        total_revenue += sale.get("total_price", sale.get("total_amount", 0.0))
 
     net_profit = total_revenue - total_investment
 

@@ -16,9 +16,9 @@ async def connect_to_mongo():
         database = client[DATABASE_NAME]
         # Test the connection
         await client.admin.command('ping')
-        print(f"✅ Connected to MongoDB: {DATABASE_NAME}")
+        print(f"[SUCCESS] Connected to MongoDB: {DATABASE_NAME}")
     except ConnectionFailure as e:
-        print(f"❌ Failed to connect to MongoDB: {e}")
+        print(f"[ERROR] Failed to connect to MongoDB: {e}")
         print("Please ensure MongoDB is running and accessible.")
         print("For local MongoDB: Install and start MongoDB service")
         print("For MongoDB Atlas: Update MONGODB_URL environment variable")
@@ -26,7 +26,7 @@ async def connect_to_mongo():
         client = None
         database = None
     except Exception as e:
-        print(f"❌ MongoDB connection error: {e}")
+        print(f"[ERROR] MongoDB connection error: {e}")
         client = None
         database = None
 
@@ -34,7 +34,7 @@ async def close_mongo_connection():
     global client
     if client:
         client.close()
-        print("✅ MongoDB connection closed")
+        print("[SUCCESS] MongoDB connection closed")
 
 def get_database():
     if database is None:

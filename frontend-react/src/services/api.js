@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080', // FastAPI backend without /api
+  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000', // FastAPI backend without /api
 });
 
 // Request interceptor to add JWT token
@@ -30,7 +30,7 @@ api.interceptors.response.use(
 export const authService = {
   login: (credentials) => api.post('/auth/login', credentials),
   register: (userData) => api.post('/auth/register', userData),
-  googleLogin: (data) => api.post('/auth/google-login', data),
+  googleLogin: (data) => api.post('/auth/google', data),
   getCurrentUser: () => api.get('/auth/me'),
   updateProfile: (data) => api.put('/auth/profile', data),
   changePassword: (data) => api.post('/auth/change-password', data),
@@ -45,8 +45,10 @@ export const productService = {
 };
 
 export const salesService = {
-  recordSale: (saleData) => api.post('/sales/', saleData),
-  getHistory: () => api.get('/sales/'),
+  recordSale: (saleData) => api.post('/sales', saleData),
+  createOrder: (orderData) => api.post('/sales/create-order', orderData),
+  verifyPayment: (paymentData) => api.post('/sales/verify-payment', paymentData),
+  getHistory: () => api.get('/sales'),
   scanSale: (scanData) => api.post('/sales/scan', scanData),
 };
 
@@ -57,6 +59,10 @@ export const reportService = {
 
 export const dashboardService = {
   getStats: () => api.get('/dashboard/summary'),
+};
+
+export const chatService = {
+  askBot: (message) => api.post('/chat/', { message }),
 };
 
 export default api;

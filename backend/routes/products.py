@@ -1,4 +1,4 @@
-﻿from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends
 from models.models import ProductCreate, ProductUpdate, ProductInDB
 from database.connection import get_database
 from routes.auth import get_current_user
@@ -50,12 +50,24 @@ async def get_products(db: AsyncIOMotorDatabase = Depends(get_database), current
     """Get all products for current user."""
     products = []
     async for product in db.products.find({"user_id": current_user}):
-        product["status"] = calculate_product_status(product)
-        await db.products.update_one(
-            {"_id": product["_id"]},
-            {"$set": {"status": product["status"], "updated_at": datetime.utcnow()}}
-        )
-        products.append(ProductInDB(**product))
+        try:
+            # Backwards compatibility defaults
+            if "name" not in product: product["name"] = "Unknown"
+            if "category" not in product: product["category"] = "Generic"
+            if "quantity" not in product: product["quantity"] = 0
+            if "cost_price" not in product: product["cost_price"] = float(product.get("price", 0.0))
+            if "retail_price" not in product: product["retail_price"] = float(product.get("price", 0.0))
+            if "expiry_date" not in product: product["expiry_date"] = product.get("expiration_date", "")
+            
+            product["status"] = calculate_product_status(product)
+            await db.products.update_one(
+                {"_id": product["_id"]},
+                {"$set": {"status": product["status"], "updated_at": datetime.utcnow()}}
+            )
+            products.append(ProductInDB(**product))
+        except Exception as e:
+            print(f"Error parsing product: {e}")
+            continue
     return products
 
 @router.post("/", response_model=ProductInDB)

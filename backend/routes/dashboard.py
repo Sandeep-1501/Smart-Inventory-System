@@ -1,4 +1,4 @@
-﻿from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends
 from models.models import DashboardSummary, AlertsData, AlertItem
 from database.connection import get_database
 from routes.auth import get_current_user
@@ -10,18 +10,33 @@ router = APIRouter()
 
 def calculate_product_status(product: dict) -> str:
     """Calculate product status based on expiry date and quantity."""
-    if product["quantity"] == 0:
-        return "OUT_OF_STOCK"
+    try:
+        qty = product.get("quantity", 0)
+        if qty == 0:
+            return "OUT_OF_STOCK"
 
-    expiry_date = datetime.fromisoformat(product["expiry_date"])
-    now = datetime.utcnow()
-    days_until_expiry = (expiry_date - now).days
+        expiry_str = product.get("expiry_date", "")
+        if not expiry_str:
+            return "ACTIVE"
 
-    if days_until_expiry < 0:
-        return "EXPIRED"
-    elif days_until_expiry <= 7:
-        return "NEAR_EXPIRY"
-    else:
+        try:
+            clean_date = expiry_str.replace("Z", "+00:00") if "Z" in expiry_str else expiry_str
+            expiry_date = datetime.fromisoformat(clean_date)
+        except ValueError:
+            return "ACTIVE"
+
+        now = datetime.utcnow()
+        if expiry_date.tzinfo is not None:
+            expiry_date = expiry_date.replace(tzinfo=None)
+
+        days_until_expiry = (expiry_date - now).days
+        if days_until_expiry < 0:
+            return "EXPIRED"
+        elif days_until_expiry <= 7:
+            return "NEAR_EXPIRY"
+        else:
+            return "ACTIVE"
+    except Exception:
         return "ACTIVE"
 
 @router.get("/summary", response_model=DashboardSummary)

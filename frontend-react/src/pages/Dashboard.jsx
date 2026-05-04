@@ -294,11 +294,9 @@ const Dashboard = () => {
             
             if (diffDays <= 0) {
               detectedAlerts.push({ ...p, type: 'expired', diffDays });
-              toast.error(`Product expired: ${p.name}`);
               hasAlert = true;
             } else if (diffDays <= 7) {
               detectedAlerts.push({ ...p, type: 'expiring_soon', diffDays });
-              toast.warning(`Product expiring soon: ${p.name}`);
               hasAlert = true;
             }
           }
@@ -306,6 +304,17 @@ const Dashboard = () => {
              detectedAlerts.push({ ...p, type: 'low_stock' });
           }
         });
+
+        // Dedup toasts or summarize them
+        const expiredCount = detectedAlerts.filter(a => a.type === 'expired').length;
+        const nearExpiryCount = detectedAlerts.filter(a => a.type === 'expiring_soon').length;
+        
+        if (expiredCount > 0) {
+          toast.error(`You have ${expiredCount} expired product(s)!`, { toastId: 'dashboard-expired' });
+        }
+        if (nearExpiryCount > 0) {
+          toast.warning(`You have ${nearExpiryCount} product(s) expiring soon!`, { toastId: 'dashboard-expiring' });
+        }
 
         // Sort by priority: expired -> low_stock -> expiring_soon
         detectedAlerts.sort((a, b) => {

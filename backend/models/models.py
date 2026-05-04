@@ -123,6 +123,8 @@ class SaleInDB(SaleBase):
     user_id: str  # Username of the owner
     product_name: str
     total_price: float
+    payment_id: Optional[str] = None
+    order_id: Optional[str] = None
     timestamp: datetime = Field(default_factory=datetime.utcnow)
 
     model_config = ConfigDict(
@@ -130,6 +132,17 @@ class SaleInDB(SaleBase):
         arbitrary_types_allowed=True,
         json_encoders={ObjectId: str}
     )
+
+class OrderCreate(BaseModel):
+    product_id: str
+    quantity: int = Field(..., gt=0)
+
+class PaymentVerify(BaseModel):
+    razorpay_payment_id: str
+    razorpay_order_id: str
+    razorpay_signature: str
+    product_id: str
+    quantity: int
 
 # Report models
 class ReportInDB(BaseModel):

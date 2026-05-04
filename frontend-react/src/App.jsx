@@ -23,7 +23,7 @@ function App() {
         <AuthProvider>
           <Routes>
             <Route path="/login" element={<Login />} />
-            
+
             {/* Protected Routes inside Layout */}
             <Route path="/" element={<Layout />}>
               <Route index element={<Dashboard />} />

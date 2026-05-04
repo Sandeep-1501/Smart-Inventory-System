@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
-import { Sun, Moon, Bell, User, LogOut, Settings, ChevronDown } from 'lucide-react';
+import { Sun, Moon, Bell, User, LogOut, Settings, ChevronDown, Search } from 'lucide-react';
 import { productService } from '../services/api';
 
 const Topbar = () => {
@@ -12,6 +12,8 @@ const Topbar = () => {
   const [notificationCount, setNotificationCount] = useState(0);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const navigate = useNavigate();
   const notifRef = useRef(null);
   const profileRef = useRef(null);
 
@@ -94,14 +96,36 @@ const Topbar = () => {
     }
   };
 
+  const handleSearch = (e) => {
+    if (e.key === 'Enter' && searchQuery.trim()) {
+      navigate(`/products?search=${encodeURIComponent(searchQuery.trim())}`);
+      setSearchQuery('');
+    }
+  };
+
   return (
     <header className="h-20 flex items-center justify-between px-6 bg-white/80 dark:bg-dark-card/80 backdrop-blur-md border-b border-gray-100 dark:border-dark-border sticky top-0 z-10 shadow-sm">
       {/* Title & Tagline (Desktop & Mobile) */}
-      <div className="flex flex-col justify-center">
-        <h2 className="text-xl font-bold text-gray-900 dark:text-white lg:hidden">SGIS</h2>
-        <p className="text-sm font-medium text-gray-500 dark:text-gray-400 hidden sm:block">
-          Manage stock, expiry, and sales efficiently
-        </p>
+      {/* Search Bar (Desktop) */}
+      <div className="flex-1 max-w-xl px-4 hidden md:flex items-center">
+        <div className="w-full relative group">
+          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400 group-focus-within:text-primary-500 transition-colors">
+            <Search className="h-4 w-4" />
+          </div>
+          <input
+            type="text"
+            className="w-full pl-10 pr-4 py-2 bg-gray-100 dark:bg-gray-800/50 border-transparent focus:bg-white dark:focus:bg-gray-800 border focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 rounded-xl text-sm transition-all duration-300 text-gray-900 dark:text-gray-100 placeholder-gray-500"
+            placeholder="Search products..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={handleSearch}
+          />
+        </div>
+      </div>
+
+      {/* Mobile Title */}
+      <div className="md:hidden flex items-center">
+        <h2 className="text-xl font-bold text-gray-900 dark:text-white">SGIS</h2>
       </div>
 
       {/* Right Actions */}

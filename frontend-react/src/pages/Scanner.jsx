@@ -1,7 +1,8 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { toast } from 'react-toastify';
 import { salesService } from '../services/api';
-import { Box, CheckCircle2, AlertTriangle, RotateCw, CloudCheck, Camera, Type } from 'lucide-react';
+import { Box, CheckCircle2, AlertTriangle, RotateCw, CloudCheck, Type, Camera } from 'lucide-react';
+import { Html5QrcodeScanner, Html5QrcodeScanType } from 'html5-qrcode';
 
 const Scanner = () => {
   const [scanText, setScanText] = useState('');
@@ -11,6 +12,43 @@ const Scanner = () => {
   const [autoSell, setAutoSell] = useState(false);
   const [manualInput, setManualInput] = useState('');
   const manualInputRef = useRef(null);
+
+  useEffect(() => {
+    let scanner = new Html5QrcodeScanner(
+      "reader",
+      {
+        fps: 10,
+        qrbox: { width: 250, height: 250 },
+        supportedScanTypes: [Html5QrcodeScanType.SCAN_TYPE_CAMERA],
+        rememberLastUsedCamera: true,
+      },
+      false
+    );
+
+    const onScanSuccess = (decodedText, decodedResult) => {
+      // pause scanner or handle
+      scanner.pause(true);
+      fetchProduct(decodedText).finally(() => {
+          setTimeout(() => {
+              if (scanner.getState() === 2) {
+                  scanner.resume();
+              }
+          }, 2000);
+      });
+    };
+
+    const onScanFailure = (error) => {
+      // console.warn(`Code scan error = ${error}`);
+    };
+
+    scanner.render(onScanSuccess, onScanFailure);
+
+    return () => {
+      scanner.clear().catch(error => {
+        console.error("Failed to clear html5QrcodeScanner. ", error);
+      });
+    };
+  }, [autoSell]); // Include autoSell dependency to handle logic in fetchProduct correctly
 
   const fetchProduct = async (code) => {
     if (!code || code.trim() === '') {
@@ -97,6 +135,8 @@ const Scanner = () => {
             <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Enter or scan the product QR code</span>
           </div>
 
+          <div id="reader" className="mb-4 rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800" style={{ width: '100%', minHeight: '300px' }}></div>
+
           <form onSubmit={handleManualSubmit} className="space-y-3">
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
@@ -109,7 +149,6 @@ const Scanner = () => {
                 onChange={(e) => setManualInput(e.target.value)}
                 placeholder="Paste QR code here or scan with device camera"
                 className="w-full pl-10 pr-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
-                autoFocus
               />
             </div>
             <button
@@ -117,7 +156,7 @@ const Scanner = () => {
               disabled={loading || !manualInput.trim()}
               className="w-full btn-primary py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {loading ? 'Scanning...' : 'Scan QR Code'}
+              {loading ? 'Scanning...' : 'Manual Entry'}
             </button>
           </form>
 
@@ -152,7 +191,7 @@ const Scanner = () => {
                     <p className="mt-2 text-xl font-semibold text-gray-900 dark:text-white">{product.name}</p>
                   </div>
                   <div className="inline-flex items-center rounded-2xl bg-primary-50 dark:bg-primary-900/20 px-4 py-2 text-sm font-semibold text-primary-700 dark:text-primary-200">
-                    ₹{product.price.toFixed(2)}
+                    ₹{product.price?.toFixed(2) || product.retail_price?.toFixed(2)}
                   </div>
                 </div>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">

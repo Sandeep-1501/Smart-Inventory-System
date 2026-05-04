@@ -7,6 +7,7 @@ import { useTheme } from '../context/ThemeContext';
 import { Navigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ToastContainer } from 'react-toastify';
+import Chatbot from './Chatbot';
 
 const Layout = () => {
   const { user, loading } = useAuth();
@@ -43,6 +44,7 @@ const Layout = () => {
             </motion.div>
           </AnimatePresence>
         </main>
+        <Chatbot />
       </div>
     </div>
   );

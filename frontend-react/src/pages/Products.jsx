@@ -7,9 +7,12 @@ import {
   AlertCircle,
   X,
   Package,
-  QrCode
+  QrCode,
+  Download,
+  Copy
 } from 'lucide-react';
-import ReactQRCode from 'react-qr-code';
+import { QRCodeCanvas } from 'qrcode.react';
+import { useSearchParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { productService } from '../services/api';
 
@@ -17,7 +20,6 @@ const Products = () => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [searchTerm, setSearchTerm] = useState('');
   
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -143,39 +145,87 @@ const Products = () => {
     setSelectedQrProduct(null);
   };
 
+  const getQRValue = (product) => {
+    if (!product) return '';
+    return JSON.stringify({
+      name: product.name,
+      price: product.retail_price,
+      quantity: product.quantity,
+      id: product._id
+    });
+  };
+
   const copyQrCode = async () => {
-    if (!selectedQrProduct?.qr_code) {
-      return;
-    }
+    if (!selectedQrProduct) return;
 
     try {
-      await navigator.clipboard.writeText(selectedQrProduct.qr_code);
-      toast.success('QR code copied to clipboard');
+      await navigator.clipboard.writeText(getQRValue(selectedQrProduct));
+      toast.success('QR code data copied to clipboard');
     } catch (err) {
-      toast.error('Failed to copy QR code');
+      toast.error('Failed to copy QR code data');
     }
   };
 
-  const filteredProducts = searchTerm.trim() === '' 
-    ? products 
-    : products.filter(p => {
-        const searchLower = searchTerm.toLowerCase().trim();
-        return (
-          (p.name && p.name.toLowerCase().includes(searchLower)) ||
-          (p.category && p.category.toLowerCase().includes(searchLower)) ||
-          (p.cost_price && p.cost_price.toString().includes(searchLower)) ||
-          (p.retail_price && p.retail_price.toString().includes(searchLower)) ||
-          (p.quantity && p.quantity.toString().includes(searchLower)) ||
-          (p.status && p.status.toLowerCase().includes(searchLower))
-        );
-      });
+  const downloadQR = () => {
+    const canvas = document.getElementById('product-qr-code');
+    if (canvas) {
+      const pngUrl = canvas
+        .toDataURL('image/png')
+        .replace('image/png', 'image/octet-stream');
+      let downloadLink = document.createElement('a');
+      downloadLink.href = pngUrl;
+      downloadLink.download = `${selectedQrProduct.name.replace(/\s+/g, '_')}_QR.png`;
+      document.body.appendChild(downloadLink);
+      downloadLink.click();
+      document.body.removeChild(downloadLink);
+      toast.success('QR Code downloaded successfully!');
+    } else {
+      toast.error('Failed to download QR Code');
+    }
+  };
+
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchTerm, setSearchTerm] = useState(searchParams.get('search') || '');
+  const [categoryFilter, setCategoryFilter] = useState('');
+  
+  useEffect(() => {
+    const query = searchParams.get('search');
+    if (query !== null && query !== searchTerm) {
+      setSearchTerm(query);
+    }
+  }, [searchParams]);
+
+  // Extract unique categories for the dropdown filter
+  const uniqueCategories = [...new Set(products.map(p => p.category).filter(Boolean))];
+
+  // Helper function to highlight text
+  const highlightText = (text, query) => {
+    if (!query || !text) return text;
+    const parts = String(text).split(new RegExp(`(${query})`, 'gi'));
+    return parts.map((part, i) => 
+      part.toLowerCase() === query.toLowerCase() 
+        ? <span key={i} className="bg-yellow-200 dark:bg-yellow-900/50 text-yellow-900 dark:text-yellow-100 rounded px-0.5">{part}</span> 
+        : part
+    );
+  };
+
+  const filteredProducts = products.filter(p => {
+    const searchLower = searchTerm.toLowerCase().trim();
+    const matchesSearch = searchLower === '' || (
+      (p.name && p.name.toLowerCase().includes(searchLower)) ||
+      (p.category && p.category.toLowerCase().includes(searchLower)) ||
+      (p.cost_price && p.cost_price.toString().includes(searchLower)) ||
+      (p.retail_price && p.retail_price.toString().includes(searchLower)) ||
+      (p.quantity && p.quantity.toString().includes(searchLower)) ||
+      (p.status && p.status.toLowerCase().includes(searchLower))
+    );
+    const matchesCategory = categoryFilter === '' || p.category === categoryFilter;
+    return matchesSearch && matchesCategory;
+  });
 
   const handleSearchChange = (e) => {
     const value = e.target.value;
     setSearchTerm(value);
-    if (products.length === 0 && value.trim() !== '') {
-      console.warn('No products loaded yet. Please wait for products to load.');
-    }
   };
 
   const handleClearSearch = () => {
@@ -215,6 +265,7 @@ const Products = () => {
                  <Search className="h-5 w-5" />
               </div>
               <input
+                id="searchProducts"
                 type="text"
                 className="w-full pl-10 pr-10 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
                 placeholder="Search by name, category, price, qty, status..."
@@ -232,7 +283,26 @@ const Products = () => {
                 </button>
               )}
             </div>
-            {searchTerm && (
+            
+            {/* Category Filter */}
+            <div className="relative min-w-[180px]">
+              <select
+                id="filterCategory"
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="w-full py-2 pl-3 pr-8 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all appearance-none cursor-pointer"
+              >
+                <option value="">All Categories</option>
+                {uniqueCategories.map(cat => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
+              <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
+                <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg>
+              </div>
+            </div>
+
+            {(searchTerm || categoryFilter) && (
               <div className="text-sm font-medium text-gray-600 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 px-3 py-1.5 rounded-lg whitespace-nowrap">
                 Found: <span className="font-bold text-primary-600 dark:text-primary-400">{filteredProducts.length}</span> / {products.length}
               </div>
@@ -241,7 +311,7 @@ const Products = () => {
         </div>
 
         {/* Table */}
-        <div className="flex-1 overflow-x-auto">
+        <div id="productsTableContainer" className="flex-1 overflow-x-auto">
           {error && (
             <div className="flex h-64 items-center justify-center p-4">
               <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4 max-w-md">
@@ -298,11 +368,11 @@ const Products = () => {
                 {filteredProducts.map((product) => (
                   <tr key={product._id} className="hover:bg-gray-50 dark:hover:bg-gray-800/30 transition-colors">
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
-                      {product.name}
+                      {highlightText(product.name, searchTerm)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-300">
                       <span className="px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-800 text-xs font-medium border border-gray-200 dark:border-gray-700">
-                        {product.category}
+                        {highlightText(product.category, searchTerm)}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-300">
@@ -490,18 +560,32 @@ const Products = () => {
             </div>
             <div className="p-6 grid gap-4">
               <div className="rounded-3xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 p-6 flex flex-col items-center gap-4">
-                <ReactQRCode value={selectedQrProduct.qr_code || selectedQrProduct._id} size={220} className="max-w-full" />
-                <div className="text-center">
-                  <p className="text-sm text-gray-500 dark:text-gray-400">QR Payload</p>
-                  <p className="mt-2 text-xs break-all text-gray-700 dark:text-gray-200">{selectedQrProduct.qr_code || selectedQrProduct._id}</p>
+                <div className="bg-white p-2 rounded-xl">
+                  <QRCodeCanvas 
+                    id="product-qr-code"
+                    value={getQRValue(selectedQrProduct)} 
+                    size={200} 
+                    level={"H"}
+                    includeMargin={true}
+                  />
+                </div>
+                <div className="text-center w-full max-w-sm">
+                  <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Payload Data</p>
+                  <div className="bg-gray-100 dark:bg-gray-900 p-3 rounded-xl text-left border border-gray-200 dark:border-gray-800">
+                    <pre className="text-xs text-gray-700 dark:text-gray-300 overflow-x-auto whitespace-pre-wrap">
+                      {JSON.stringify(JSON.parse(getQRValue(selectedQrProduct)), null, 2)}
+                    </pre>
+                  </div>
                 </div>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
-                <button onClick={copyQrCode} className="btn-secondary w-full">
-                  Copy QR Code
+                <button onClick={copyQrCode} className="btn-secondary w-full flex items-center justify-center">
+                  <Copy className="w-4 h-4 mr-2" />
+                  Copy Data
                 </button>
-                <button onClick={() => window.print()} className="btn-primary w-full">
-                  Print/Download
+                <button onClick={downloadQR} className="btn-primary w-full flex items-center justify-center">
+                  <Download className="w-4 h-4 mr-2" />
+                  Download Image
                 </button>
               </div>
               <div className="rounded-3xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-950 p-4 text-sm text-gray-600 dark:text-gray-300">
