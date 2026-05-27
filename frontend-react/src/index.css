@@ -1,49 +1,179 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
 @import "tailwindcss";
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  
+  /* ═══════════════════════════════════════════════════════════ */
+  /* ADMIN SIDE COLORS - Soft Dark Green Professional */
+  /* ═══════════════════════════════════════════════════════════ */
+  --color-admin-primary: #16A34A;
+  --color-admin-primary-light: #22C55E;
+  --color-admin-bg: #F8FAFC;
+  --color-admin-sidebar: #FFFFFF;
+  --color-admin-card: #FFFFFF;
+  --color-admin-text: #111827;
+  --color-admin-text-secondary: #6B7280;
+  --color-admin-border: #E5E7EB;
+  --color-admin-hover: #DCFCE7;
+  
+  /* ═══════════════════════════════════════════════════════════ */
+  /* USER SIDE COLORS - Modern Ecommerce (Blinkit Style) */
+  /* ═══════════════════════════════════════════════════════════ */
+  --color-user-primary: #22C55E;
+  --color-user-bg: #FFFFFF;
+  --color-user-section-bg: #F3F4F6;
+  --color-user-card: #FFFFFF;
+  --color-user-text: #111827;
+  --color-user-text-secondary: #6B7280;
+  --color-user-border: #E5E7EB;
+  --color-user-offer-banner: #DCFCE7;
+  
+  /* ═══════════════════════════════════════════════════════════ */
+  /* DARK MODE COLORS */
+  /* ═══════════════════════════════════════════════════════════ */
+  --color-dark-bg: #111827;
+  --color-dark-card: #1F2937;
+  --color-dark-text: #F9FAFB;
+  --color-dark-border: #374151;
+  --color-dark-accent: #22C55E;
+  
+  /* Legacy color variables for compatibility */
   --color-primary-50: #f0fdf4;
   --color-primary-100: #dcfce7;
   --color-primary-500: #22c55e;
   --color-primary-600: #16a34a;
   --color-primary-700: #15803d;
   --color-secondary-500: #6366f1;
-  --color-dark-bg: #0b0f19;
-  --color-dark-card: #111827;
-  --color-dark-text: #f9fafb;
-  --color-dark-border: #1f2937;
 }
 
 @layer base {
   body {
-    @apply bg-gray-50 text-gray-900 transition-all duration-300;
+    @apply bg-user-bg text-admin-text transition-all duration-300;
+    font-family: 'Inter', sans-serif;
   }
 
   .dark body {
     @apply bg-dark-bg text-dark-text;
   }
+  
+  /* Import Inter font */
 }
 
 @layer components {
+  /* ═══════════════════════════════════════════════════════════ */
+  /* ADMIN CARDS - Clean, Minimal, Premium Feel */
+  /* ═══════════════════════════════════════════════════════════ */
+  .admin-card {
+    @apply bg-white dark:bg-dark-card border border-admin-border dark:border-dark-border rounded-lg p-6 shadow-sm hover:shadow-md transition-all duration-200;
+  }
+
+  .admin-card-lg {
+    @apply bg-white dark:bg-dark-card border border-admin-border dark:border-dark-border rounded-lg shadow-sm hover:shadow-md transition-all duration-200 p-8;
+  }
+  
   .glass-card {
-    @apply bg-white/80 dark:bg-dark-card/80 backdrop-blur-lg border border-gray-100 dark:border-dark-border shadow-sm rounded-xl transition-all duration-200;
+    @apply bg-white dark:bg-dark-card border border-admin-border dark:border-dark-border rounded-lg p-6 shadow-sm hover:shadow-md transition-all duration-200;
   }
 
   .glass-card:hover {
-    @apply shadow-md transform -translate-y-1;
+    @apply shadow-md;
   }
 
+  /* ═══════════════════════════════════════════════════════════ */
+  /* USER CARDS - Clean Product & Section Cards */
+  /* ═══════════════════════════════════════════════════════════ */
+  .user-card {
+    @apply bg-white dark:bg-dark-card border border-user-border dark:border-dark-border rounded-xl shadow-sm hover:shadow-lg transition-all duration-200;
+  }
+
+  .user-section {
+    @apply bg-user-section-bg dark:bg-dark-card rounded-xl p-6 md:p-8;
+  }
+
+  /* ═══════════════════════════════════════════════════════════ */
+  /* BUTTONS - Professional CTA */
+  /* ═══════════════════════════════════════════════════════════ */
   .btn-primary {
-    @apply bg-primary-600 hover:bg-primary-700 text-white font-medium py-2 px-4 rounded-lg transition duration-200 focus:outline-none focus:ring-2 focus:ring-primary-500/50 active:transform active:scale-95;
+    @apply bg-admin-primary hover:bg-admin-primary-light text-white font-semibold py-2.5 px-4 rounded-lg transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-admin-primary/30 active:transform active:scale-95 cursor-pointer shadow-sm hover:shadow-md;
+  }
+
+  .btn-primary-lg {
+    @apply bg-admin-primary hover:bg-admin-primary-light text-white font-semibold rounded-lg transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-admin-primary/30 active:transform active:scale-95 cursor-pointer shadow-sm hover:shadow-md py-3 px-6 text-base;
   }
 
   .btn-secondary {
-    @apply bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 font-medium py-2 px-4 rounded-lg transition duration-200 focus:outline-none focus:ring-2 focus:ring-gray-400/50;
+    @apply bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-admin-text dark:text-gray-200 font-medium py-2.5 px-4 rounded-lg transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-gray-300/50;
   }
 
+  .btn-ghost {
+    @apply bg-transparent hover:bg-admin-hover dark:hover:bg-dark-border text-admin-primary font-medium py-2 px-4 rounded-lg transition-all duration-200;
+  }
+
+  /* User Side CTAs */
+  .btn-user-primary {
+    @apply bg-user-primary hover:bg-user-primary/90 text-white font-semibold py-2.5 px-5 rounded-lg transition-all duration-200 shadow-sm hover:shadow-lg cursor-pointer;
+  }
+
+  .btn-user-secondary {
+    @apply bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-admin-text dark:text-white font-medium py-2.5 px-4 rounded-lg transition-all duration-200;
+  }
+
+  /* ═══════════════════════════════════════════════════════════ */
+  /* INPUT FIELDS - Clean & Minimal */
+  /* ═══════════════════════════════════════════════════════════ */
   .input-field {
-    @apply w-full border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500 transition-all duration-200;
+    @apply w-full border border-admin-border dark:border-dark-border bg-white dark:bg-dark-card text-admin-text dark:text-white rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-admin-primary/30 focus:border-admin-primary transition-all duration-200 placeholder-gray-400 dark:placeholder-gray-500 font-medium;
+  }
+
+  .input-field-lg {
+    @apply w-full border border-admin-border dark:border-dark-border bg-white dark:bg-dark-card text-admin-text dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-admin-primary/30 focus:border-admin-primary transition-all duration-200 placeholder-gray-400 dark:placeholder-gray-500 font-medium px-5 py-3 text-base;
+  }
+
+  /* ═══════════════════════════════════════════════════════════ */
+  /* NAVIGATION ITEMS */
+  /* ═══════════════════════════════════════════════════════════ */
+  .nav-item {
+    @apply flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200;
+  }
+
+  .nav-item-active {
+    @apply flex items-center px-3 py-2.5 rounded-lg text-sm transition-all duration-200 bg-admin-hover dark:bg-primary-700/20 text-admin-primary dark:text-user-primary font-semibold;
+  }
+
+  .nav-item-inactive {
+    @apply flex items-center px-3 py-2.5 rounded-lg text-sm transition-all duration-200 text-admin-text-secondary dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-dark-border/50 hover:text-admin-text dark:hover:text-white;
+  }
+
+  /* ═══════════════════════════════════════════════════════════ */
+  /* BADGES & TAGS */
+  /* ═══════════════════════════════════════════════════════════ */
+  .badge-success {
+    @apply inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-user-offer-banner text-admin-primary dark:bg-green-900/30 dark:text-user-primary;
+  }
+
+  .badge-warning {
+    @apply inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300;
+  }
+
+  .badge-danger {
+    @apply inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300;
+  }
+
+  .badge-info {
+    @apply inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300;
+  }
+
+  /* ═══════════════════════════════════════════════════════════ */
+  /* SHADOWS - Soft, Professional */
+  /* ═══════════════════════════════════════════════════════════ */
+  .shadow-premium {
+    @apply shadow-sm;
+  }
+
+  .shadow-premium-lg {
+    @apply shadow-md;
   }
 }
 

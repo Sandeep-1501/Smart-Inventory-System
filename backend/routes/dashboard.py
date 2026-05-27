@@ -15,6 +15,10 @@ def calculate_product_status(product: dict) -> str:
         if qty == 0:
             return "OUT_OF_STOCK"
 
+        store_type = product.get("store_type", "").lower()
+        if store_type == "electronics":
+            return "ACTIVE"
+
         expiry_str = product.get("expiry_date", "")
         if not expiry_str:
             return "ACTIVE"

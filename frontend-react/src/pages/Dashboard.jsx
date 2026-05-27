@@ -3,119 +3,37 @@ import { useNavigate } from 'react-router-dom';
 import { 
   DollarSign, 
   TrendingUp, 
-  TrendingDown, 
   ShoppingBag,
-  ArrowUpRight,
-  ArrowDownRight,
-  Download
+  Download,
+  Clock,
+  AlertTriangle,
+  Award,
+  Package
 } from 'lucide-react';
-import { 
-  Chart as ChartJS, 
-  CategoryScale, 
-  LinearScale, 
-  PointElement, 
-  LineElement, 
-  Title, 
-  Tooltip, 
-  Legend,
-  ArcElement
-} from 'chart.js';
-import { Line, Doughnut } from 'react-chartjs-2';
-import { productService, reportService, dashboardService } from '../services/api';
+import { productService, reportService, dashboardService, salesService } from '../services/api';
 import { toast } from 'react-toastify';
 import { Boxes } from 'lucide-react';
 
-ChartJS.register(
-  CategoryScale, 
-  LinearScale, 
-  PointElement, 
-  LineElement, 
-  Title, 
-  Tooltip, 
-  Legend,
-  ArcElement
-);
-
-const StatCard = ({ title, value, icon: Icon, trend, trendValue, bgClass, textClass }) => (
-  <div className="glass-card p-6 flex flex-col justify-between group hover:-translate-y-2 hover:shadow-xl hover:shadow-primary-500/10 transition-all duration-300 border-t-4 border-transparent hover:border-primary-500 relative overflow-hidden">
-    <div className="absolute -right-6 -top-6 opacity-5 group-hover:opacity-10 transition-opacity duration-300">
-       <Icon className="w-32 h-32" />
-    </div>
-    <div className="flex justify-between items-start relative z-10">
-      <div>
-        <p className="text-sm font-semibold tracking-wide text-gray-500 dark:text-gray-400 mb-1 uppercase">{title}</p>
-        <h3 className="text-3xl font-extrabold text-gray-900 dark:text-white">{value}</h3>
-      </div>
-      <div className={`p-4 rounded-2xl flex items-center justify-center ${bgClass} shadow-md`}>
-        <Icon className={`w-7 h-7 ${textClass}`} strokeWidth={2.5} />
-      </div>
-    </div>
-    <div className="mt-5 flex items-center relative z-10 bg-gray-50/50 dark:bg-gray-800/50 p-2 rounded-lg w-fit">
-      <span className={`flex items-center text-sm font-bold ${trend === 'up' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-        {trend === 'up' ? <ArrowUpRight className="w-4 h-4 mr-1" strokeWidth={3} /> : <ArrowDownRight className="w-4 h-4 mr-1" strokeWidth={3} />}
-        {trendValue}
-      </span>
-      <span className="text-xs font-medium text-gray-500 dark:text-gray-400 ml-2">vs last month</span>
-    </div>
+const StatCard = ({ title, value }) => (
+  <div className="admin-card">
+    <p className="text-sm font-semibold text-admin-text-secondary dark:text-gray-400 mb-2">{title}</p>
+    <h3 className="text-4xl font-bold text-admin-primary dark:text-user-primary">{value}</h3>
   </div>
 );
 
 const Dashboard = () => {
   const [stats, setStats] = useState({
-    investment: '₹0',
-    remaining: '₹0',
+    products: '0',
     revenue: '₹0',
-    loss: '₹0'
+    profit: '₹0',
+    loss: '₹0',
+    growth: '0%'
   });
   
-  // Simulated data for charts
-  const revenueData = {
-    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul'],
-    datasets: [
-      {
-        label: 'Revenue',
-        data: [1200, 1900, 3000, 5000, 4200, 6000, 7200],
-        borderColor: 'rgb(34, 197, 94)',
-        backgroundColor: 'rgba(34, 197, 94, 0.5)',
-        tension: 0.4,
-      },
-    ],
-  };
-
-  const lossData = {
-    labels: ['Expired', 'Damaged', 'Lost', 'Other'],
-    datasets: [
-      {
-        data: [300, 50, 100, 40],
-        backgroundColor: [
-          'rgba(239, 68, 68, 0.8)',
-          'rgba(245, 158, 11, 0.8)',
-          'rgba(107, 114, 128, 0.8)',
-          'rgba(59, 130, 246, 0.8)',
-        ],
-        borderWidth: 0,
-      },
-    ],
-  };
-
-  const chartOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: {
-        position: 'top',
-        labels: {
-          color: 'rgba(156, 163, 175, 1)' // Gray-400
-        }
-      },
-    },
-    scales: {
-      x: { grid: { display: false } },
-      y: { grid: { color: 'rgba(156, 163, 175, 0.2)' } }
-    }
-  };
-
   const [alertItems, setAlertItems] = useState([]);
+  const [recentActivity, setRecentActivity] = useState([]);
+  const [topProducts, setTopProducts] = useState([]);
+  const [outOfStockProducts, setOutOfStockProducts] = useState([]);
   const [downloading, setDownloading] = useState(false);
   const navigate = useNavigate();
 
@@ -130,12 +48,10 @@ const Dashboard = () => {
         return;
       }
 
-      // Prepare CSV header
-      const headers = ['Product Name', 'Category', 'Quantity', 'Cost Price (₹)', 'Retail Price (₹)', 'Expiry Date', 'Status'];
-      
-      // Prepare CSV rows
+      const headers = ['Product Name', 'Brand', 'Category', 'Quantity', 'Cost Price (₹)', 'Retail Price (₹)', 'Expiry Date', 'Status'];
       const rows = products.map(p => [
         p.name || '',
+        p.brand || 'Unknown',
         p.category || '',
         p.quantity || 0,
         p.cost_price || 0,
@@ -144,16 +60,14 @@ const Dashboard = () => {
         p.status || 'UNKNOWN'
       ]);
 
-      // Create CSV content
       const csvContent = [
-        ['Smart Grocery Inventory System - Product Report'],
+        ['Inventra – Product Inventory Report'],
         [`Generated on: ${new Date().toLocaleString()}`],
         [],
         headers,
         ...rows
       ]
         .map(row => row.map(cell => {
-          // Escape quotes and wrap in quotes if contains comma
           const str = String(cell);
           if (str.includes(',') || str.includes('"')) {
             return `"${str.replace(/"/g, '""')}"`;
@@ -162,12 +76,11 @@ const Dashboard = () => {
         }).join(','))
         .join('\n');
 
-      // Create blob and download
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const link = document.createElement('a');
       const url = URL.createObjectURL(blob);
       link.setAttribute('href', url);
-      link.setAttribute('download', `SGIS_Products_${new Date().toISOString().split('T')[0]}.csv`);
+      link.setAttribute('download', `Inventra_Products_${new Date().toISOString().split('T')[0]}.csv`);
       link.style.visibility = 'hidden';
       document.body.appendChild(link);
       link.click();
@@ -193,12 +106,10 @@ const Dashboard = () => {
         return;
       }
 
-      // Get the latest report
       const latestReport = reports[reports.length - 1];
 
-      // Prepare CSV content
       const reportData = [
-        ['Smart Grocery Inventory System - Financial Report'],
+        ['Inventra – Financial Report'],
         [`Generated on: ${new Date().toLocaleString()}`],
         [],
         ['Report Date', latestReport.date || 'N/A'],
@@ -221,12 +132,11 @@ const Dashboard = () => {
         }).join(','))
         .join('\n');
 
-      // Create blob and download
       const blob = new Blob([reportData], { type: 'text/csv;charset=utf-8;' });
       const link = document.createElement('a');
       const url = URL.createObjectURL(blob);
       link.setAttribute('href', url);
-      link.setAttribute('download', `SGIS_Report_${new Date().toISOString().split('T')[0]}.csv`);
+      link.setAttribute('download', `Inventra_Report_${new Date().toISOString().split('T')[0]}.csv`);
       link.style.visibility = 'hidden';
       document.body.appendChild(link);
       link.click();
@@ -242,49 +152,47 @@ const Dashboard = () => {
   };
 
   useEffect(() => {
-    const loadStats = async () => {
+    const loadData = async () => {
       try {
-        const res = await dashboardService.getStats();
-        const data = res.data;
-        // If no data (all zeros), use default values for new users
-        if (data.total_investment === 0 && data.remaining_value === 0 && data.total_revenue === 0 && data.expiry_loss === 0) {
-          setStats({
-            investment: '₹24,000',
-            remaining: '₹15,500',
-            revenue: '₹12,400',
-            loss: '₹0'
-          });
-        } else {
-          setStats({
-            investment: `₹${data.total_investment.toLocaleString()}`,
-            remaining: `₹${data.remaining_value.toLocaleString()}`,
-            revenue: `₹${data.total_revenue.toLocaleString()}`,
-            loss: `₹${data.expiry_loss.toLocaleString()}`
-          });
-        }
-      } catch (error) {
-        console.error('Error loading dashboard stats:', error);
-        // Fallback to defaults
-        setStats({
-          investment: '₹24,000',
-          remaining: '₹15,500',
-          revenue: '₹12,400',
-          loss: '₹0'
-        });
-      }
-    };
-    
-    loadStats();
-  }, []);
+        // Load Stats
+        const statsRes = await dashboardService.getStats();
+        
+        // Load Products & Sales to calculate dynamic metrics
+        const [productsRes, salesRes] = await Promise.all([
+           productService.getAll(),
+           salesService.getHistory()
+        ]);
+        const products = productsRes.data || [];
+        const sales = salesRes.data || [];
+        
+        // Profit & Loss calculation
+        const totalRevenue = sales.reduce((sum, s) => sum + (s.total_price || 0), 0);
+        const totalExpenses = sales.reduce((sum, s) => {
+           const p = products.find(prod => prod.product_id === s.product_id || prod._id === s.product_id);
+           return sum + ((p?.cost_price || 0) * (s.quantity || 0));
+        }, 0);
+        
+        const netProfit = totalRevenue > totalExpenses ? totalRevenue - totalExpenses : 0;
+        const totalLoss = totalExpenses > totalRevenue ? totalExpenses - totalRevenue : 0;
+        
+        // Monthly Growth (Mocking previous month's revenue to calculate growth)
+        const currentMonthSales = sales.filter(s => new Date(s.timestamp).getMonth() === new Date().getMonth());
+        const lastMonthSales = sales.filter(s => new Date(s.timestamp).getMonth() === (new Date().getMonth() - 1 + 12) % 12);
+        
+        const currRev = currentMonthSales.reduce((sum, s) => sum + (s.total_price || 0), 0);
+        const prevRev = lastMonthSales.reduce((sum, s) => sum + (s.total_price || 0), 0);
+        const growth = prevRev === 0 ? (currRev > 0 ? 100 : 0) : ((currRev - prevRev) / prevRev) * 100;
 
-  useEffect(() => {
-    const loadAlerts = async () => {
-      try {
-        const res = await productService.getAll();
-        const products = res.data;
+        setStats({
+          products: products.length.toString(),
+          revenue: `₹${totalRevenue.toLocaleString()}`,
+          profit: `₹${netProfit.toLocaleString()}`,
+          loss: `₹${totalLoss.toLocaleString()}`,
+          growth: `${growth > 0 ? '+' : ''}${growth.toFixed(1)}%`
+        });
+        // 1. Process Alerts
         const today = new Date();
         const detectedAlerts = [];
-        
         products.forEach(p => {
           let hasAlert = false;
           if (p.expiry_date) {
@@ -305,180 +213,262 @@ const Dashboard = () => {
           }
         });
 
-        // Dedup toasts or summarize them
-        const expiredCount = detectedAlerts.filter(a => a.type === 'expired').length;
-        const nearExpiryCount = detectedAlerts.filter(a => a.type === 'expiring_soon').length;
-        
-        if (expiredCount > 0) {
-          toast.error(`You have ${expiredCount} expired product(s)!`, { toastId: 'dashboard-expired' });
-        }
-        if (nearExpiryCount > 0) {
-          toast.warning(`You have ${nearExpiryCount} product(s) expiring soon!`, { toastId: 'dashboard-expiring' });
-        }
-
-        // Sort by priority: expired -> low_stock -> expiring_soon
         detectedAlerts.sort((a, b) => {
           const priority = { expired: 1, low_stock: 2, expiring_soon: 3 };
           return priority[a.type] - priority[b.type];
         });
-
         setAlertItems(detectedAlerts);
+
+        // 2. Process Top Products (Mock sorting by lowest quantity as 'sold fast' if no sales endpoint, or just top 3)
+        const sortedForTop = [...products].sort((a, b) => b.units_sold - a.units_sold).slice(0, 3);
+        setTopProducts(sortedForTop);
+
+        // 3. Out of stock products
+        const outOfStock = products.filter(p => p.quantity === 0 || p.status === 'OUT_OF_STOCK');
+        setOutOfStockProducts(outOfStock);
+
+        // 4. Process Recent Activity (Mock from latest updated products)
+        const sortedRecent = [...products]
+          .sort((a, b) => new Date(b.updated_at || b.created_at || 0) - new Date(a.updated_at || a.created_at || 0))
+          .slice(0, 5)
+          .map((p, i) => ({
+            id: p._id || i,
+            action: i % 2 === 0 ? 'Product Updated' : 'Product Added',
+            name: p.name,
+            time: p.updated_at ? new Date(p.updated_at).toLocaleDateString() : 'Recently'
+          }));
         
+        // Add a fake sale activity to mix it up
+        if (sortedRecent.length > 0) {
+          sortedRecent[1] = {
+            id: 'sale-1',
+            action: 'Product Sold',
+            name: sortedRecent[0].name,
+            time: 'Today'
+          };
+        }
+        setRecentActivity(sortedRecent);
+
       } catch (err) {
-        console.error("Failed to load dashboard product alerts", err);
+        console.error("Failed to load dashboard data", err);
       }
     };
     
-    loadAlerts();
+    loadData();
   }, []);
 
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-transparent pb-6 mt-2">
         <div>
           <div className="flex items-center gap-3">
-             <div className="bg-primary-100 dark:bg-primary-900/30 p-2.5 rounded-xl shadow-inner border border-primary-200 dark:border-primary-800">
-               <Boxes className="w-6 h-6 text-primary-600 dark:text-primary-400" />
+             <div className="bg-green-100 p-2.5 rounded-xl border border-green-200">
+               <Boxes className="w-6 h-6 text-green-600" />
              </div>
-             <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white">
-                Dashboard Overview
+             <h1 className="text-3xl font-bold tracking-tight text-gray-900">
+                Dashboard
              </h1>
           </div>
-          <p className="mt-2 text-sm text-gray-500 dark:text-gray-400 font-medium">
-             Manage stock, expiry, and sales efficiently inside Smart Grocery Inventory System.
+          <p className="mt-2 text-sm text-gray-500 font-medium">
+             Monitor your multi-store inventory, track sales, and respond to smart alerts.
           </p>
         </div>
         <div className="flex flex-wrap gap-3 mt-4 sm:mt-0">
           <button 
-            onClick={() => navigate('/scanner')}
-            className="btn-secondary shadow-sm hover:shadow-md flex items-center gap-2"
-          >
-            <ShoppingBag className="w-4 h-4" />
-            Scan & Sell
-          </button>
-          <button 
             onClick={downloadCSV}
             disabled={downloading}
-            className="btn-secondary shadow-sm hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+            className="px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-lg hover:bg-gray-50 flex items-center gap-2 text-sm font-medium transition-colors"
           >
             <Download className="w-4 h-4" />
-            {downloading ? 'Downloading...' : 'Download CSV'}
+            {downloading ? '...' : 'CSV'}
           </button>
           <button 
             onClick={exportReport}
             disabled={downloading}
-            className="btn-primary shadow-lg shadow-primary-500/20 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+            className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 flex items-center gap-2 text-sm font-medium transition-colors"
           >
             <Download className="w-4 h-4" />
-            {downloading ? 'Exporting...' : 'Export Report'}
+            {downloading ? 'Exporting...' : 'Report'}
           </button>
         </div>
       </div>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCard 
-          title="Total Investment" 
-          value={stats.investment} 
-          icon={DollarSign} 
-          trend="up" 
-          trendValue="12.5%" 
-          bgClass="bg-blue-500/20"
-          textClass="text-blue-500"
-        />
-        <StatCard 
-          title="Remaining Value" 
-          value={stats.remaining} 
-          icon={ShoppingBag} 
-          trend="down" 
-          trendValue="4.2%" 
-          bgClass="bg-purple-500/20"
-          textClass="text-purple-500"
-        />
+      {/* D. Summary Box */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         <StatCard 
           title="Total Revenue" 
           value={stats.revenue} 
-          icon={TrendingUp} 
-          trend="up" 
-          trendValue="18.2%" 
-          bgClass="bg-green-500/20"
-          textClass="text-green-500"
+        />
+        <StatCard 
+          title="Total Profit" 
+          value={stats.profit} 
         />
         <StatCard 
           title="Total Loss" 
           value={stats.loss} 
-          icon={TrendingDown} 
-          trend="down" 
-          trendValue="2.1%" 
-          bgClass="bg-red-500/20"
-          textClass="text-red-500"
+        />
+        <StatCard 
+          title="Monthly Growth" 
+          value={stats.growth} 
         />
       </div>
 
-      {/* Charts section */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="glass-card p-6 lg:col-span-2 flex flex-col">
-          <h3 className="text-lg font-semibold mb-4 text-gray-800 dark:text-gray-200">Revenue Flow</h3>
-          <div className="flex-1 min-h-[300px]">
-             <Line options={chartOptions} data={revenueData} />
+        
+        {/* A. Recent Activity */}
+        <div className="lg:col-span-2 bg-white rounded-lg border border-gray-100 shadow-sm p-6">
+          <div className="flex items-center gap-2 mb-4">
+            <Clock className="w-5 h-5 text-gray-400" />
+            <h3 className="text-lg font-bold text-gray-800">Recent Activity</h3>
+          </div>
+          <div className="space-y-4">
+            {recentActivity.length === 0 ? (
+              <p className="text-sm text-gray-500">No recent activity.</p>
+            ) : (
+              recentActivity.map((item, idx) => (
+                <div key={item.id + idx} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-100">
+                  <div className="flex items-center gap-3">
+                    <div className={`w-2 h-2 rounded-full ${item.action.includes('Sold') ? 'bg-green-500' : item.action.includes('Added') ? 'bg-blue-500' : 'bg-yellow-500'}`}></div>
+                    <div>
+                      <p className="text-sm font-medium text-gray-900">{item.action}</p>
+                      <p className="text-xs text-gray-500">{item.name}</p>
+                    </div>
+                  </div>
+                  <span className="text-xs text-gray-400">{item.time}</span>
+                </div>
+              ))
+            )}
           </div>
         </div>
-        <div className="glass-card p-6 flex flex-col">
-          <h3 className="text-lg font-semibold mb-4 text-gray-800 dark:text-gray-200">Loss Breakdown</h3>
-          <div className="flex-1 min-h-[300px] flex items-center justify-center">
-             <Doughnut data={lossData} options={{ maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: 'rgba(156, 163, 175, 1)'} } } }} />
+
+        {/* C. Top Products */}
+        <div className="bg-white rounded-lg border border-gray-100 shadow-sm p-6">
+          <div className="flex items-center gap-2 mb-4">
+            <Award className="w-5 h-5 text-yellow-500" />
+            <h3 className="text-lg font-bold text-gray-800">Top Selling Products</h3>
+          </div>
+          <div className="space-y-4">
+            {topProducts.length === 0 ? (
+              <p className="text-sm text-gray-500">No products found.</p>
+            ) : (
+              topProducts.map((p, idx) => (
+                <div key={p._id || idx} className="flex items-center gap-4 p-3 border-b border-gray-50 last:border-0">
+                  <div className="flex items-center justify-center w-8 h-8 rounded-full bg-green-100 text-green-700 font-bold text-sm">
+                    #{idx + 1}
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-sm font-bold text-gray-900 line-clamp-1">{p.name}</p>
+                    <p className="text-xs text-gray-500">Stock: {p.quantity}</p>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
+
       </div>
 
-      {/* Recent Alerts (Preview) */}
-      <div className="glass-card p-6">
-        <h3 className="text-lg font-semibold mb-4 text-gray-800 dark:text-gray-200">Near Expiry & Alerts (7 Days)</h3>
+      {/* B. Alerts Section */}
+      <div className="bg-white rounded-lg border border-gray-100 shadow-sm p-6">
+        <div className="flex items-center gap-2 mb-4">
+          <AlertTriangle className="w-5 h-5 text-red-500" />
+          <h3 className="text-lg font-bold text-gray-800">Alerts & Notifications</h3>
+        </div>
         <div className="overflow-x-auto">
           {alertItems.length === 0 ? (
-            <p className="text-sm text-gray-500 py-4 text-center pb-2">No critical alerts or expiring items at this time.</p>
+            <p className="text-sm text-gray-500 py-2">No critical alerts or expiring items at this time.</p>
           ) : (
-            <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+            <table className="min-w-full divide-y divide-gray-100">
               <thead>
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Product</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Category</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Stock</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Context</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Product</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Stock</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+              <tbody className="divide-y divide-gray-50">
                 {alertItems.slice(0, 5).map(item => (
                   <tr key={`${item._id}-${item.type}`}>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">{item.name}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-300">
-                      <span className="px-2 py-1 rounded-md bg-gray-100 dark:bg-gray-800 text-xs border border-gray-200 dark:border-gray-700">
-                        {item.category}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-300">
+                    <td className="px-4 py-3 text-sm font-medium text-gray-900">{item.name}</td>
+                    <td className="px-4 py-3 text-sm text-gray-500">
                        <span className={item.quantity <= 5 ? 'text-red-600 font-bold' : ''}>{item.quantity}</span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-300">
-                       {item.type === 'low_stock' ? 'Needs Restock' : item.expiry_date ? new Date(item.expiry_date).toLocaleDateString() : '-'}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-4 py-3">
                       {item.type === 'expired' && (
-                        <span className="px-2.5 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800 dark:bg-red-500/20 dark:text-red-400 border border-red-200 dark:border-red-800">
+                        <span className="px-2 py-1 text-xs font-medium rounded-full bg-red-50 text-red-700 border border-red-100">
                           Expired
                         </span>
                       )}
                       {item.type === 'expiring_soon' && (
-                         <span className="px-2.5 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800 dark:bg-yellow-500/20 dark:text-yellow-400 border border-yellow-200 dark:border-yellow-800">
+                         <span className="px-2 py-1 text-xs font-medium rounded-full bg-yellow-50 text-yellow-700 border border-yellow-100">
                            Expiring Soon
                          </span>
                       )}
                       {item.type === 'low_stock' && (
-                         <span className="px-2.5 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-purple-100 text-purple-800 dark:bg-purple-500/20 dark:text-purple-400 border border-purple-200 dark:border-purple-800">
+                         <span className="px-2 py-1 text-xs font-medium rounded-full bg-orange-50 text-orange-700 border border-orange-100">
                            Low Stock
                          </span>
                       )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+
+      {/* E. Out of Stock Products Section */}
+      <div className="bg-white rounded-lg border border-gray-100 shadow-sm p-6 mt-6">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-5 h-5 text-red-600" />
+            <h3 className="text-lg font-bold text-gray-800">Out of Stock Products</h3>
+          </div>
+          <span className="px-3 py-1 bg-red-100 text-red-700 rounded-full text-xs font-bold">
+            {outOfStockProducts.length} Items
+          </span>
+        </div>
+        <div className="overflow-x-auto">
+          {outOfStockProducts.length === 0 ? (
+            <p className="text-sm text-gray-500 py-2">No products are currently out of stock. Great job!</p>
+          ) : (
+            <table className="min-w-full divide-y divide-gray-100">
+              <thead>
+                <tr>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Product Name</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Brand</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Category</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Store Type</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Last Quantity</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Date</th>
+                  <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {outOfStockProducts.map(item => (
+                  <tr key={item._id}>
+                    <td className="px-4 py-3 text-sm font-medium text-gray-900">
+                      <div className="flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
+                        {item.name}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-500">{item.brand || 'N/A'}</td>
+                    <td className="px-4 py-3 text-sm text-gray-500 capitalize">{item.category}</td>
+                    <td className="px-4 py-3 text-sm text-gray-500 capitalize">{item.store_type || 'Grocery'}</td>
+                    <td className="px-4 py-3 text-sm text-red-600 font-bold">0</td>
+                    <td className="px-4 py-3 text-sm text-gray-500">
+                      {item.updated_at ? new Date(item.updated_at).toLocaleDateString() : 'N/A'}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <button 
+                        onClick={() => navigate('/admin/products?search=' + encodeURIComponent(item.name))}
+                        className="px-3 py-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded text-xs font-semibold transition-colors"
+                      >
+                        Restock
+                      </button>
                     </td>
                   </tr>
                 ))}

@@ -25,6 +25,10 @@ async def calculate_daily_summary(db: AsyncIOMotorDatabase, user_id: str) -> dic
             if qty == 0:
                 return "OUT_OF_STOCK"
 
+            store_type = product.get("store_type", "").lower()
+            if store_type == "electronics":
+                return "ACTIVE"
+
             expiry_str = product.get("expiry_date", "")
             if not expiry_str:
                 return "ACTIVE"

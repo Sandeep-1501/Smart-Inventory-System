@@ -9,10 +9,16 @@ DATABASE_NAME = config('DATABASE_NAME', default='inventory_db')
 client: AsyncIOMotorClient = None
 database = None
 
+import certifi
+
 async def connect_to_mongo():
     global client, database
     try:
-        client = AsyncIOMotorClient(MONGODB_URL, serverSelectionTimeoutMS=5000)
+        client = AsyncIOMotorClient(
+            MONGODB_URL, 
+            serverSelectionTimeoutMS=5000,
+            tlsCAFile=certifi.where()
+        )
         database = client[DATABASE_NAME]
         # Test the connection
         await client.admin.command('ping')

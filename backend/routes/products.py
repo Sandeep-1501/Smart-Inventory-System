@@ -17,6 +17,10 @@ def calculate_product_status(product: dict) -> str:
         if qty == 0:
             return "OUT_OF_STOCK"
 
+        store_type = product.get("store_type", "").lower()
+        if store_type == "electronics":
+            return "ACTIVE"
+
         expiry_str = product.get("expiry_date", "")
         if not expiry_str:
             return "ACTIVE"
@@ -47,22 +51,34 @@ def generate_qr_code() -> str:
 
 @router.get("/", response_model=List[ProductInDB])
 async def get_products(db: AsyncIOMotorDatabase = Depends(get_database), current_user: str = Depends(get_current_user)):
-    """Get all products for current user."""
+    """Get all products for the store."""
+    user = await db.users.find_one({"username": current_user})
+    query = {}
+    if user and user.get("role") == "admin":
+        query["user_id"] = current_user
+
     products = []
-    async for product in db.products.find({"user_id": current_user}):
+    async for product in db.products.find(query):
         try:
             # Backwards compatibility defaults
             if "name" not in product: product["name"] = "Unknown"
-            if "category" not in product: product["category"] = "Generic"
+            if "category" not in product: product["category"] = "other"
             if "quantity" not in product: product["quantity"] = 0
             if "cost_price" not in product: product["cost_price"] = float(product.get("price", 0.0))
             if "retail_price" not in product: product["retail_price"] = float(product.get("price", 0.0))
             if "expiry_date" not in product: product["expiry_date"] = product.get("expiration_date", "")
-            
+
+            # ── Normalize category to lowercase so user-side filters match ──
+            product["category"] = (product.get("category") or "other").lower().strip()
+
             product["status"] = calculate_product_status(product)
             await db.products.update_one(
                 {"_id": product["_id"]},
-                {"$set": {"status": product["status"], "updated_at": datetime.utcnow()}}
+                {"$set": {
+                    "status": product["status"],
+                    "category": product["category"],   # persist normalized value
+                    "updated_at": datetime.utcnow()
+                }}
             )
             products.append(ProductInDB(**product))
         except Exception as e:
@@ -75,6 +91,8 @@ async def create_product(product: ProductCreate, db: AsyncIOMotorDatabase = Depe
     """Create a new product for current user."""
     product_dict = product.dict()
     product_dict["user_id"] = current_user
+    # Normalize category to lowercase for consistent filtering
+    product_dict["category"] = (product_dict.get("category") or "other").lower().strip()
     product_dict["status"] = calculate_product_status(product_dict)
     product_dict["qr_code"] = generate_qr_code()
     product_dict["created_at"] = datetime.utcnow()
@@ -85,12 +103,12 @@ async def create_product(product: ProductCreate, db: AsyncIOMotorDatabase = Depe
     return ProductInDB(**product_dict)
 
 @router.get("/{product_id}", response_model=ProductInDB)
-async def get_product(product_id: str, db: AsyncIOMotorDatabase = Depends(get_database), current_user: str = Depends(get_current_user)):
-    """Get a specific product by ID for current user."""
+async def get_product(product_id: str, db: AsyncIOMotorDatabase = Depends(get_database)):
+    """Get a specific product by ID."""
     if not ObjectId.is_valid(product_id):
         raise HTTPException(status_code=400, detail="Invalid product ID")
 
-    product = await db.products.find_one({"_id": ObjectId(product_id), "user_id": current_user})
+    product = await db.products.find_one({"_id": ObjectId(product_id)})
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
 
@@ -126,11 +144,19 @@ async def update_product(product_id: str, product_update: ProductUpdate, db: Asy
 
 @router.delete("/{product_id}")
 async def delete_product(product_id: str, db: AsyncIOMotorDatabase = Depends(get_database), current_user: str = Depends(get_current_user)):
-    """Delete a product for current user."""
+    """Delete a product for current user or admin."""
     if not ObjectId.is_valid(product_id):
         raise HTTPException(status_code=400, detail="Invalid product ID")
 
-    result = await db.products.delete_one({"_id": ObjectId(product_id), "user_id": current_user})
+    user = await db.users.find_one({"username": current_user})
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid user")
+
+    query = {"_id": ObjectId(product_id)}
+    if user.get("role") != "admin":
+        query["user_id"] = current_user
+
+    result = await db.products.delete_one(query)
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Product not found")
 

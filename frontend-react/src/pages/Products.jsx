@@ -9,18 +9,63 @@ import {
   Package,
   QrCode,
   Download,
-  Copy
+  Copy,
+  Tag
 } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { productService } from '../services/api';
 
+// ── Store-type aware category system ─────────────────────────────────────
+const STORE_TYPES = [
+  { value: 'grocery',     label: '🛒 Grocery' },
+  { value: 'pharmacy',    label: '💊 Pharmacy / Medicine' },
+  { value: 'electronics', label: '📱 Electronics' },
+];
+
+const STORE_CATEGORIES = {
+  grocery: [
+    { value: 'fruits',     label: '🍎 Fruits' },
+    { value: 'vegetables', label: '🥦 Vegetables' },
+    { value: 'dairy',      label: '🥛 Dairy' },
+    { value: 'bakery',     label: '🍞 Bakery' },
+    { value: 'snacks',     label: '🍿 Snacks' },
+    { value: 'beverages',  label: '🧃 Beverages' },
+    { value: 'grains',     label: '🌾 Grains & Spices' },
+    { value: 'other',      label: '🛋️ Other' },
+  ],
+  pharmacy: [
+    { value: 'tablets',      label: '💊 Tablets' },
+    { value: 'syrups',       label: '🧴 Syrups' },
+    { value: 'vitamins',     label: '🌿 Vitamins & Supplements' },
+    { value: 'first_aid',    label: '🩹 First Aid' },
+    { value: 'personal_care',label: '🧼 Personal Care' },
+    { value: 'other',        label: '🛋️ Other' },
+  ],
+  electronics: [
+    { value: 'mobile',        label: '📱 Mobile' },
+    { value: 'laptop',        label: '💻 Laptop' },
+    { value: 'accessories',   label: '🎧 Accessories' },
+    { value: 'smart_devices', label: '⌚ Smart Devices' },
+    { value: 'other',         label: '🛋️ Other' },
+  ],
+};
+
+// Flat list for display/filter (all categories across all types)
+const CATEGORIES = Object.values(STORE_CATEGORIES).flat();
+
 const Products = () => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   
+  // Store type selector
+  const [storeType, setStoreType] = useState('grocery');
+  
+  // Dynamic categories based on store type
+  const activeCategories = STORE_CATEGORIES[storeType] || STORE_CATEGORIES.grocery;
+
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
@@ -29,6 +74,7 @@ const Products = () => {
   // Form State
   const [formData, setFormData] = useState({
     name: '',
+    brand: '',
     category: '',
     quantity: '',
     cost_price: '',
@@ -39,18 +85,61 @@ const Products = () => {
   const [formLoading, setFormLoading] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [selectedQrProduct, setSelectedQrProduct] = useState(null);
+  const [duplicateProduct, setDuplicateProduct] = useState(null);
 
   useEffect(() => {
     fetchProducts();
   }, []);
+
+  const normalizeProduct = (p) => {
+    const store = (p.store_type || 'grocery').toLowerCase().trim();
+    let cat = (p.category || 'other').toLowerCase().trim();
+
+    const validCats = {
+      grocery: ['fruits', 'vegetables', 'dairy', 'bakery', 'snacks', 'other'],
+      pharmacy: ['tablets', 'syrups', 'vitamins', 'first_aid', 'personal_care', 'other'],
+      electronics: ['mobile', 'laptop', 'accessories', 'smart_devices', 'other']
+    };
+
+    if (!validCats[store]?.includes(cat)) {
+      const name = (p.name || '').toLowerCase();
+      if (store === 'pharmacy') {
+        if (name.includes('syrup') || name.includes('liquid')) cat = 'syrups';
+        else if (name.includes('vitamin') || name.includes('supplement')) cat = 'vitamins';
+        else if (name.includes('aid') || name.includes('band') || name.includes('kit')) cat = 'first_aid';
+        else if (name.includes('soap') || name.includes('cream') || name.includes('shampoo')) cat = 'personal_care';
+        else cat = 'tablets';
+      } else if (store === 'electronics') {
+        if (name.includes('laptop') || name.includes('computer')) cat = 'laptop';
+        else if (name.includes('watch') || name.includes('smart')) cat = 'smart_devices';
+        else if (name.includes('headphone') || name.includes('ear') || name.includes('usb')) cat = 'accessories';
+        else cat = 'mobile';
+      } else {
+        if (name.includes('veg') || name.includes('tomato') || name.includes('onion')) cat = 'vegetables';
+        else if (name.includes('milk') || name.includes('cheese') || name.includes('butter')) cat = 'dairy';
+        else if (name.includes('bread') || name.includes('cake') || name.includes('cookie')) cat = 'bakery';
+        else if (name.includes('chip') || name.includes('popcorn') || name.includes('snack')) cat = 'snacks';
+        else cat = 'fruits';
+      }
+    }
+
+    return {
+      ...p,
+      _id: p._id || p.id || p?.id,
+      id: p.id || p._id,
+      store_type: store,
+      category: cat
+    };
+  };
 
   const fetchProducts = async () => {
     try {
       setLoading(true);
       setError(null);
       const res = await productService.getAll();
-      setProducts(res.data || []);
-      console.log('Products loaded:', res.data);
+      const normalizedProducts = (res.data || []).map(normalizeProduct);
+      setProducts(normalizedProducts);
+      console.log('Products loaded:', normalizedProducts);
     } catch (error) {
       console.error('Error loading products:', error);
       setError(error.response?.data?.detail || error.message || 'Failed to load products');
@@ -65,21 +154,25 @@ const Products = () => {
     if (product) {
       setIsEditMode(true);
       setCurrentId(product._id);
+      // Normalize stored category to match our dropdown values
+      const storedCat = (product.category || '').toLowerCase().trim();
+      const matchedCat = CATEGORIES.find(c => c.value === storedCat)?.value || storedCat;
       setFormData({
         name: product.name,
-        category: product.category,
+        brand: product.brand || '',
+        category: matchedCat,
         quantity: product.quantity,
         cost_price: product.cost_price,
         retail_price: product.retail_price,
-        // Optional: depending on format, handle date string properly
-        expiry_date: product.expiry_date.split('T')[0]
+        expiry_date: (product.expiry_date || '').split('T')[0]
       });
     } else {
       setIsEditMode(false);
       setCurrentId(null);
       setFormData({
         name: '',
-        category: '',
+        brand: '',
+        category: STORE_CATEGORIES[storeType]?.[0]?.value || 'fruits',
         quantity: '',
         cost_price: '',
         retail_price: '',
@@ -105,11 +198,36 @@ const Products = () => {
     e.preventDefault();
     setFormLoading(true);
     try {
+      // Always save category as lowercase so user-side filters match
+      const payload = {
+        ...formData,
+        store_type: storeType,
+        category: (formData.category || 'other').toLowerCase().trim(),
+      };
       if (isEditMode) {
-        await productService.update(currentId, formData);
-        toast.success('Product updated successfully!');
+        await productService.update(currentId, payload);
+        
+        // Check if this was a restock action
+        const oldProduct = products.find(p => p._id === currentId || p.id === currentId);
+        if (oldProduct && oldProduct.quantity === 0 && payload.quantity > 0) {
+          toast.success(`🎉 ${payload.name} has been Restocked successfully!`);
+        } else {
+          toast.success('Product updated successfully!');
+        }
       } else {
-        await productService.create(formData);
+        // Duplicate Check
+        const existing = products.find(p => 
+          p.name.toLowerCase().trim() === payload.name.toLowerCase().trim() || 
+          (payload.product_id && p.product_id === payload.product_id)
+        );
+        
+        if (existing) {
+          setDuplicateProduct(existing);
+          setFormLoading(false);
+          return;
+        }
+
+        await productService.create(payload);
         toast.success('Product added successfully!');
       }
       fetchProducts();
@@ -123,14 +241,21 @@ const Products = () => {
   };
 
   const handleDelete = async (id) => {
+    if (!id) {
+      toast.error('Product ID missing. Cannot delete product.');
+      return;
+    }
+
+    const productId = id.toString();
     if (window.confirm('Are you sure you want to delete this product?')) {
       try {
-        await productService.delete(id);
+        await productService.delete(productId);
+        setProducts((prev) => prev.filter((product) => (product._id || product.id) !== productId));
         toast.success('Product deleted successfully');
         fetchProducts();
       } catch (error) {
         console.error(error);
-        toast.error('Failed to delete product');
+        toast.error(error.response?.data?.detail || 'Failed to delete product');
       }
     }
   };
@@ -184,6 +309,13 @@ const Products = () => {
     }
   };
 
+  // Initial formData default category
+  useEffect(() => {
+    if (!formData.category) {
+      setFormData(prev => ({ ...prev, category: STORE_CATEGORIES[storeType]?.[0]?.value || 'fruits' }));
+    }
+  }, []);
+
   const [searchParams, setSearchParams] = useSearchParams();
   const [searchTerm, setSearchTerm] = useState(searchParams.get('search') || '');
   const [categoryFilter, setCategoryFilter] = useState('');
@@ -195,16 +327,17 @@ const Products = () => {
     }
   }, [searchParams]);
 
-  // Extract unique categories for the dropdown filter
-  const uniqueCategories = [...new Set(products.map(p => p.category).filter(Boolean))];
+  // Extract unique categories for the filter dropdown (normalised to lowercase)
+  const uniqueCategories = [...new Set(
+    products.map(p => (p.category || '').toLowerCase().trim()).filter(Boolean)
+  )].sort();
 
-  // Helper function to highlight text
   const highlightText = (text, query) => {
     if (!query || !text) return text;
     const parts = String(text).split(new RegExp(`(${query})`, 'gi'));
-    return parts.map((part, i) => 
-      part.toLowerCase() === query.toLowerCase() 
-        ? <span key={i} className="bg-yellow-200 dark:bg-yellow-900/50 text-yellow-900 dark:text-yellow-100 rounded px-0.5">{part}</span> 
+    return parts.map((part, i) =>
+      part.toLowerCase() === query.toLowerCase()
+        ? <span key={i} className="bg-yellow-200 dark:bg-yellow-900/50 text-yellow-900 dark:text-yellow-100 rounded px-0.5">{part}</span>
         : part
     );
   };
@@ -213,13 +346,16 @@ const Products = () => {
     const searchLower = searchTerm.toLowerCase().trim();
     const matchesSearch = searchLower === '' || (
       (p.name && p.name.toLowerCase().includes(searchLower)) ||
+      (p.brand && p.brand.toLowerCase().includes(searchLower)) ||
       (p.category && p.category.toLowerCase().includes(searchLower)) ||
       (p.cost_price && p.cost_price.toString().includes(searchLower)) ||
       (p.retail_price && p.retail_price.toString().includes(searchLower)) ||
       (p.quantity && p.quantity.toString().includes(searchLower)) ||
       (p.status && p.status.toLowerCase().includes(searchLower))
     );
-    const matchesCategory = categoryFilter === '' || p.category === categoryFilter;
+    // Case-insensitive category match
+    const matchesCategory = categoryFilter === '' ||
+      (p.category || '').toLowerCase().trim() === categoryFilter.toLowerCase().trim();
     return matchesSearch && matchesCategory;
   });
 
@@ -246,13 +382,34 @@ const Products = () => {
              </h1>
           </div>
           <p className="mt-2 text-sm text-gray-500 dark:text-gray-400 font-medium">
-             View, add, edit, and remove stock inside Smart Grocery Inventory System.
+             Manage products across Grocery, Pharmacy & Electronics stores in Inventra.
           </p>
         </div>
         <button onClick={() => handleOpenModal()} className="btn-primary flex items-center whitespace-nowrap shadow-lg shadow-primary-500/20">
           <Plus className="w-5 h-5 mr-2" strokeWidth={2.5} />
           Add Product
         </button>
+      </div>
+
+      {/* Store Type Selector */}
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider mr-1">Store Type:</span>
+        {STORE_TYPES.map(type => (
+          <button
+            key={type.value}
+            onClick={() => {
+              setStoreType(type.value);
+              setFormData(prev => ({ ...prev, category: STORE_CATEGORIES[type.value][0].value }));
+            }}
+            className={`px-4 py-1.5 rounded-full text-sm font-semibold border transition-all duration-200 ${
+              storeType === type.value
+                ? 'bg-green-600 text-white border-green-600 shadow-sm'
+                : 'bg-white dark:bg-dark-card text-gray-600 dark:text-gray-300 border-gray-200 dark:border-dark-border hover:border-green-400 hover:text-green-700'
+            }`}
+          >
+            {type.label}
+          </button>
+        ))}
       </div>
 
       {/* Main Content Area */}
@@ -268,7 +425,7 @@ const Products = () => {
                 id="searchProducts"
                 type="text"
                 className="w-full pl-10 pr-10 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
-                placeholder="Search by name, category, price, qty, status..."
+                placeholder="Search by name, brand, category, status..."
                 value={searchTerm}
                 onChange={handleSearchChange}
                 autoFocus={false}
@@ -294,7 +451,9 @@ const Products = () => {
               >
                 <option value="">All Categories</option>
                 {uniqueCategories.map(cat => (
-                  <option key={cat} value={cat}>{cat}</option>
+                  <option key={cat} value={cat}>
+                    {CATEGORIES.find(c => c.value === cat)?.label || cat}
+                  </option>
                 ))}
               </select>
               <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
@@ -368,7 +527,10 @@ const Products = () => {
                 {filteredProducts.map((product) => (
                   <tr key={product._id} className="hover:bg-gray-50 dark:hover:bg-gray-800/30 transition-colors">
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
-                      {highlightText(product.name, searchTerm)}
+                      <div>{highlightText(product.name, searchTerm)}</div>
+                      <div className="text-xs text-gray-500 dark:text-gray-400 mt-1 font-normal">
+                        Brand: <span className="font-medium text-gray-700 dark:text-gray-300">{highlightText(product.brand || 'N/A', searchTerm)}</span>
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-300">
                       <span className="px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-800 text-xs font-medium border border-gray-200 dark:border-gray-700">
@@ -407,7 +569,7 @@ const Products = () => {
                           <Edit2 className="w-5 h-5" />
                         </button>
                         <button 
-                          onClick={() => handleDelete(product._id)} 
+                          onClick={() => handleDelete(product._id || product.id)} 
                           className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-500/20 rounded-md transition-colors"
                           title="Delete Product"
                         >
@@ -454,16 +616,34 @@ const Products = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Category</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Brand Name</label>
                   <input 
-                    name="category"
+                    name="brand"
                     required
                     type="text" 
-                    value={formData.category}
+                    value={formData.brand}
                     onChange={handleFormChange}
                     className="input-field" 
-                    placeholder="e.g. Dairy"
+                    placeholder="e.g. Nestle, Apple"
                   />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 flex items-center gap-1">
+                    <Tag className="w-3.5 h-3.5" /> Category
+                  </label>
+                  <select
+                    name="category"
+                    required
+                    value={formData.category}
+                    onChange={handleFormChange}
+                    className="input-field"
+                  >
+                    <option value="" disabled>-- Select a category --</option>
+                    {activeCategories.map(c => (
+                      <option key={c.value} value={c.value}>{c.label}</option>
+                    ))}
+                  </select>
+                  <p className="mt-1 text-xs text-gray-400">Choose the category that best matches the product (Apple → Fruits, Milk → Dairy)</p>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
@@ -506,17 +686,19 @@ const Products = () => {
                       className="input-field" 
                     />
                   </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Expiry Date</label>
-                    <input 
-                      name="expiry_date"
-                      required
-                      type="date" 
-                      value={formData.expiry_date}
-                      onChange={handleFormChange}
-                      className="input-field" 
-                    />
-                  </div>
+                  {storeType !== 'electronics' && (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Expiry Date</label>
+                      <input 
+                        name="expiry_date"
+                        required={storeType !== 'electronics'}
+                        type="date" 
+                        value={formData.expiry_date}
+                        onChange={handleFormChange}
+                        className="input-field" 
+                      />
+                    </div>
+                  )}
                 </div>
               </form>
             </div>
@@ -546,13 +728,72 @@ const Products = () => {
         </div>
       )}
 
+      {/* Duplicate Product Modal */}
+      {duplicateProduct && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
+          <div className="bg-white dark:bg-gray-800 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden border border-gray-200 dark:border-gray-700">
+            <div className="p-6 text-center">
+              <div className="w-16 h-16 bg-yellow-100 text-yellow-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                <AlertCircle className="w-8 h-8" />
+              </div>
+              <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Product Already Exists!</h3>
+              <p className="text-gray-500 dark:text-gray-400 mb-6 text-sm">
+                A product named <strong className="text-gray-800 dark:text-gray-200">{duplicateProduct.name}</strong> is already in your inventory.
+                Current Stock: <strong className="text-gray-800 dark:text-gray-200">{duplicateProduct.quantity}</strong> units.
+              </p>
+              
+              <div className="flex flex-col gap-3">
+                <button 
+                  onClick={async () => {
+                    try {
+                      setFormLoading(true);
+                      await productService.update(duplicateProduct._id || duplicateProduct.id, {
+                        ...duplicateProduct,
+                        quantity: duplicateProduct.quantity + Number(formData.quantity || 0)
+                      });
+                      toast.success(`🎉 Restocked! Added ${formData.quantity} units to ${duplicateProduct.name}`);
+                      setDuplicateProduct(null);
+                      handleCloseModal();
+                      fetchProducts();
+                    } catch (err) {
+                      toast.error('Failed to restock');
+                    } finally {
+                      setFormLoading(false);
+                    }
+                  }}
+                  className="w-full py-2.5 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-xl transition-colors flex items-center justify-center"
+                >
+                  <Plus className="w-4 h-4 mr-2" /> Restock Existing Product
+                </button>
+                <button 
+                  onClick={() => {
+                    handleCloseModal();
+                    setDuplicateProduct(null);
+                    handleOpenModal(duplicateProduct);
+                  }}
+                  className="w-full py-2.5 bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:hover:bg-blue-900/50 dark:text-blue-400 font-semibold rounded-xl transition-colors"
+                >
+                  Edit Existing Product
+                </button>
+                <button 
+                  onClick={() => setDuplicateProduct(null)}
+                  className="w-full py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-300 font-semibold rounded-xl transition-colors mt-2"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {qrModalOpen && selectedQrProduct && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 py-8">
           <div className="bg-white dark:bg-dark-card w-full max-w-xl rounded-3xl shadow-2xl overflow-hidden">
             <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-dark-border">
               <div>
                 <h2 className="text-xl font-bold text-gray-900 dark:text-white">{selectedQrProduct.name}</h2>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Scan code to sell or share with your point-of-sale.</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">Scan code to view product info.</p>
               </div>
               <button onClick={closeQrModal} className="text-gray-500 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white">
                 <X className="w-6 h-6" />
@@ -589,7 +830,7 @@ const Products = () => {
                 </button>
               </div>
               <div className="rounded-3xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-950 p-4 text-sm text-gray-600 dark:text-gray-300">
-                Use this QR code on shelf labels, receipts, or mobile scanners. When scanned from the app, it will trigger the sale confirmation workflow.
+                Use this QR code on shelf labels or for quick access to product info.
               </div>
             </div>
           </div>

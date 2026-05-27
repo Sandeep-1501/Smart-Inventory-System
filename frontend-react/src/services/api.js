@@ -6,21 +6,29 @@ const api = axios.create({
 
 // Request interceptor to add JWT token
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('authToken');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+  try {
+    // Token is stored inside the sg_session object by AuthContext
+    const session = JSON.parse(localStorage.getItem('sg_session'));
+    const token = session?.token;
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+  } catch {
+    // ignore parse errors
   }
   return config;
 }, (error) => {
   return Promise.reject(error);
 });
 
-// Response interceptor to handle 401 Unauthorized (e.g., token expired or fake token)
+// Response interceptor to handle 401 Unauthorized
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response && error.response.status === 401) {
-      localStorage.clear();
+      // Only clear the active session, not the whole localStorage
+      // (preserves sg_users so registered accounts survive)
+      localStorage.removeItem('sg_session');
       window.location.href = '/login';
     }
     return Promise.reject(error);
@@ -63,6 +71,11 @@ export const dashboardService = {
 
 export const chatService = {
   askBot: (message) => api.post('/chat/', { message }),
+};
+
+export const stripeService = {
+  createCheckoutSession: (data) => api.post('/stripe/create-checkout-session', data),
+  verifySession: (data) => api.post('/stripe/verify-session', data),
 };
 
 export default api;

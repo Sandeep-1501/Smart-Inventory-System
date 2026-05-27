@@ -12,6 +12,7 @@ from routes.sales import router as sales_router
 from routes.dashboard import router as dashboard_router
 from routes.reports import router as reports_router
 from routes.chat import router as chat_router
+from routes.stripe_checkout import router as stripe_router
 from database.connection import connect_to_mongo, close_mongo_connection
 from decouple import config
 
@@ -53,11 +54,12 @@ app.include_router(sales_router, prefix="/sales", tags=["Sales"])
 app.include_router(dashboard_router, prefix="/dashboard", tags=["Dashboard"])
 app.include_router(reports_router, prefix="/reports", tags=["Reports"])
 app.include_router(chat_router, prefix="/chat", tags=["Chat"])
+app.include_router(stripe_router, prefix="/stripe", tags=["Stripe"])
 
 # Root endpoint
 @app.get("/")
 async def root():
-    return {"message": "Smart Grocery Inventory System API", "version": "1.0.0"}
+    return {"message": "Inventra API - Multi-Store Inventory Management", "version": "2.0.0"}
 
 # Health check endpoint
 @app.get("/health")

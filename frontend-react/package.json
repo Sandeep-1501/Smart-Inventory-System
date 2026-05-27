@@ -10,12 +10,15 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@stripe/stripe-js": "^9.4.0",
     "@zxing/browser": "^0.2.0",
     "@zxing/library": "^0.22.0",
     "axios": "^1.14.0",
     "chart.js": "^4.5.1",
     "framer-motion": "^12.38.0",
+    "html2canvas": "^1.4.1",
     "html5-qrcode": "^2.3.8",
+    "jspdf": "^2.5.2",
     "lucide-react": "^1.7.0",
     "qrcode.react": "^4.2.0",
     "react": "^19.2.4",
@@ -24,7 +27,9 @@
     "react-qr-code": "^2.0.18",
     "react-qr-reader": "^2.2.1",
     "react-router-dom": "^7.13.2",
-    "react-toastify": "^11.0.5"
+    "react-toastify": "^11.0.5",
+    "recharts": "^3.8.1",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",

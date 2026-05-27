@@ -44,60 +44,18 @@ const Sales = () => {
 
     setFormLoading(true);
     try {
-      // 1. Create Razorpay order
-      const { data: orderData } = await salesService.createOrder({
+      await salesService.recordSale({
         product_id: selectedProductId,
         quantity: parseInt(quantityToSell, 10)
       });
-
-      // 2. Setup Razorpay options
-      const options = {
-        key: import.meta.env.VITE_RAZORPAY_KEY_ID || 'rzp_test_example_key_id', // ensure this matches your .env / Razorpay dashboard
-        amount: orderData.amount,
-        currency: orderData.currency,
-        name: "Smart Inventory",
-        description: `Payment for ${orderData.product_name}`,
-        order_id: orderData.order_id,
-        handler: async function (response) {
-          try {
-            // 3. Verify payment on success
-            await salesService.verifyPayment({
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_signature: response.razorpay_signature,
-              product_id: selectedProductId,
-              quantity: parseInt(quantityToSell, 10)
-            });
-            
-            toast.success('Payment successful and sale recorded!');
-            setSelectedProductId('');
-            setQuantityToSell(1);
-            fetchData();
-          } catch (verifyError) {
-            console.error(verifyError);
-            toast.error('Payment verification failed.');
-          }
-        },
-        prefill: {
-          name: "Customer",
-          email: "customer@example.com",
-          contact: "9999999999"
-        },
-        theme: {
-          color: "#3B82F6"
-        }
-      };
-
-      // 4. Open Razorpay Popup
-      const rzp = new window.Razorpay(options);
-      rzp.on('payment.failed', function (response) {
-        toast.error(`Payment Failed: ${response.error.description}`);
-      });
-      rzp.open();
-
+      
+      toast.success('Sale recorded successfully!');
+      setSelectedProductId('');
+      setQuantityToSell(1);
+      fetchData();
     } catch (error) {
       console.error(error);
-      toast.error(error.response?.data?.detail || 'Error initiating payment.');
+      toast.error(error.response?.data?.detail || 'Error recording sale.');
     } finally {
       setFormLoading(false);
     }
@@ -197,7 +155,7 @@ const Sales = () => {
                 <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
               ) : (
                 <>
-                  <CheckCircle className="w-5 h-5 mr-2" /> Proceed to Payment
+                  <CheckCircle className="w-5 h-5 mr-2" /> Save Sale
                 </>
               )}
             </button>

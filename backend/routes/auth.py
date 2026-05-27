@@ -9,9 +9,27 @@ import httpx
 from decouple import config
 from google.oauth2 import id_token
 from google.auth.transport import requests
+import time
+import re
 
 router = APIRouter()
 security = HTTPBearer()
+
+LOGIN_ATTEMPTS = {}
+MAX_ATTEMPTS = 5
+LOCKOUT_TIME = 300 # 5 minutes
+
+def validate_strong_password(password: str):
+    if len(password) < 8:
+        raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
+    if not re.search(r"[A-Z]", password):
+        raise HTTPException(status_code=400, detail="Password must contain an uppercase letter")
+    if not re.search(r"[a-z]", password):
+        raise HTTPException(status_code=400, detail="Password must contain a lowercase letter")
+    if not re.search(r"[0-9]", password):
+        raise HTTPException(status_code=400, detail="Password must contain a number")
+    if not re.search(r"[!@#$%^&*(),.?\":{}|<>]", password):
+        raise HTTPException(status_code=400, detail="Password must contain a special character")
 
 GOOGLE_CLIENT_ID = config('GOOGLE_CLIENT_ID', default='')
 
@@ -44,8 +62,11 @@ async def register(user: UserCreate, db: AsyncIOMotorDatabase = Depends(get_data
         raise HTTPException(status_code=400, detail="Email is required")
     if not normalized_password:
         raise HTTPException(status_code=400, detail="Password is required")
-    if len(normalized_password) < 6:
-        raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
+        
+    validate_strong_password(normalized_password)
+    
+    if user.confirm_password and user.password != user.confirm_password:
+        raise HTTPException(status_code=400, detail="Passwords do not match")
 
     email = normalized_username.strip()
     if email.startswith('@'):
@@ -90,7 +111,9 @@ async def register(user: UserCreate, db: AsyncIOMotorDatabase = Depends(get_data
     user_dict = {
         "username": normalized_username,
         "email": normalized_username,
+        "display_name": user.display_name or email.split('@')[0],
         "hashed_password": hashed_password,
+        "role": user.role or "user",
         "created_at": datetime.utcnow(),
         "last_login": datetime.utcnow()
     }
@@ -106,6 +129,15 @@ async def login(user_credentials: LoginRequest, db: AsyncIOMotorDatabase = Depen
         raise HTTPException(status_code=400, detail="Email is required")
     if not normalized_password:
         raise HTTPException(status_code=400, detail="Password is required")
+
+    now = time.time()
+    if normalized_username in LOGIN_ATTEMPTS:
+        attempts, lockout_until = LOGIN_ATTEMPTS[normalized_username]
+        if attempts >= MAX_ATTEMPTS and now < lockout_until:
+            remaining = int((lockout_until - now) / 60) + 1
+            raise HTTPException(status_code=429, detail=f"Too many failed attempts. Try again in {remaining} minute(s).")
+        elif now > lockout_until:
+            LOGIN_ATTEMPTS[normalized_username] = [0, 0]
 
     if '@' in normalized_username:
         email = normalized_username
@@ -132,21 +164,27 @@ async def login(user_credentials: LoginRequest, db: AsyncIOMotorDatabase = Depen
                 )
 
     user = await db.users.find_one({"username": normalized_username})
-    if not user:
+    if not user or not verify_password(normalized_password, user.get("hashed_password", "")):
+        if normalized_username not in LOGIN_ATTEMPTS:
+            LOGIN_ATTEMPTS[normalized_username] = [0, 0]
+        LOGIN_ATTEMPTS[normalized_username][0] += 1
+        if LOGIN_ATTEMPTS[normalized_username][0] >= MAX_ATTEMPTS:
+            LOGIN_ATTEMPTS[normalized_username][1] = now + LOCKOUT_TIME
+            raise HTTPException(status_code=429, detail="Too many failed attempts. Try again in 5 minutes.")
+            
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found",
+            detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    if not verify_password(normalized_password, user.get("hashed_password", "")):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect password",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        
+    if normalized_username in LOGIN_ATTEMPTS:
+        del LOGIN_ATTEMPTS[normalized_username]
+        
     await db.users.update_one({"username": normalized_username}, {"$set": {"last_login": datetime.utcnow()}})
-    access_token = create_access_token(data={"sub": user["username"]})
-    return {"access_token": access_token, "token_type": "bearer"}
+    
+    access_token = create_access_token(data={"sub": user["username"], "role": user.get("role", "user")})
+    return {"access_token": access_token, "token_type": "bearer", "role": user.get("role", "user")}
 
 @router.post("/google", response_model=Token)
 async def google_login(google_data: GoogleLoginRequest, db: AsyncIOMotorDatabase = Depends(get_database)):
@@ -176,8 +214,8 @@ async def google_login(google_data: GoogleLoginRequest, db: AsyncIOMotorDatabase
         }
         await db.users.insert_one(new_user)
 
-    access_token = create_access_token(data={"sub": email})
-    return {"access_token": access_token, "token_type": "bearer"}
+    access_token = create_access_token(data={"sub": email, "role": existing_user.get("role", "user") if existing_user else "user"})
+    return {"access_token": access_token, "token_type": "bearer", "role": existing_user.get("role", "user") if existing_user else "user"}
 
 @router.get("/me")
 async def get_current_user_info(current_user: str = Depends(get_current_user), db: AsyncIOMotorDatabase = Depends(get_database)):
@@ -189,6 +227,7 @@ async def get_current_user_info(current_user: str = Depends(get_current_user), d
         "username": user["username"],
         "email": user.get("email", user.get("username")),
         "display_name": user.get("display_name", user.get("username")),
+        "role": user.get("role", "user"),
         "created_at": user.get("created_at").isoformat() if user.get("created_at") else None,
         "last_login": user.get("last_login", "")
     }

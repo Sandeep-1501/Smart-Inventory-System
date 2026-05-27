@@ -1,229 +1,308 @@
-# Smart Grocery Inventory System
+# Inventra – Intelligent Multi-Store Inventory Management Platform
 
-A complete inventory management system with separate frontend and backend, featuring product management, sales tracking, expiry monitoring, and financial analytics.
+## 🎯 Project Overview
 
-## Project Structure
+Inventra is a **modern SaaS inventory management platform** designed for grocery, pharmacy, and electronics businesses. It provides intelligent inventory tracking, QR/barcode scanning, advanced analytics, profit/loss management, and smart alerts all in one unified dashboard.
 
-```
-ip2/
-├── backend/          # FastAPI backend with MongoDB
-│   ├── main.py       # FastAPI application entry point
-│   ├── requirements.txt
-│   ├── README.md     # Backend documentation
-│   ├── models/       # Pydantic models
-│   ├── routes/       # API route handlers
-│   ├── database/     # Database connection
-│   └── utils/        # Authentication utilities
-├── frontend/         # HTML/CSS/JavaScript frontend
-│   ├── dash.html     # Main dashboard
-│   ├── login.html    # Authentication page
-│   └── api.js        # Frontend API client
-└── README.md         # This file
-```
+### Key Features
 
-## Features
+#### 🏪 Multi-Store Support
+- Support for **3 business types**: Grocery, Pharmacy, Electronics
+- **Dynamic categories** based on store type:
+  - **Grocery**: Fruits, Vegetables, Dairy, Bakery, Snacks
+  - **Pharmacy**: Tablets, Syrups, Vitamins, First Aid, Personal Care
+  - **Electronics**: Mobile, Laptop, Accessories, Smart Devices
 
-### Frontend (HTML/CSS/JavaScript)
-- 🔐 User authentication (Login/Register)
-- 📊 Interactive dashboard with financial metrics
-- 📦 Product management (Add/Edit/Delete)
-- 🛒 Sales processing with payment simulation
-- 🚨 Expiry alerts and notifications
-- 📈 Financial reports and analytics
-- 📱 Responsive design
+#### 📷 QR/Barcode Product Scanner
+- Camera-based QR/barcode scanning
+- Auto-fill product details from scan
+- One-click product entry
+- Streamlined inventory addition process
 
-### Backend (FastAPI + MongoDB)
-- 🔐 JWT authentication system
-- 📦 RESTful API for product management
-- 🛒 Sales tracking and revenue calculation
-- 📊 Dashboard analytics and metrics
-- 🚨 Automated expiry detection
-- 📈 Report generation
-- 🏪 MongoDB database with Motor async driver
+#### 📊 Advanced Reports & Analytics
+- **Report Types**: Daily, Weekly, Monthly, Yearly
+- **Export Formats**: PDF, Excel, CSV
+- Track:
+  - Total Sales
+  - Total Products Sold
+  - Total Orders
+  - Revenue Analysis
+  - Profit & Loss
+  - Top-Selling Products
+  - Low Stock Products
 
-## Tech Stack
+#### 💰 Profit & Loss Analysis
+- **Track Both Prices**:
+  - Buying Price (Cost)
+  - Selling Price (Retail)
+- **Key Metrics**:
+  - Revenue Tracking
+  - Expense Management
+  - Profit Trends
+  - Loss Tracking
+  - Profit Margin Analysis
+  - Net Profit Calculation
+- **Dashboard Visualizations**:
+  - Revenue vs Expenses Charts
+  - Profit & Loss Trends
+  - Top Products by Revenue
+  - Low Stock Alerts
+
+#### 🔔 Smart Alerts System
+- **Low Stock Alerts** (< 5 units)
+- **Expiry Alerts** (7 days or less)
+- **Expired Product Notifications** (immediate)
+- **Out of Stock Alerts** (0 units)
+- **Dismissible Alerts** with alert history
+- Real-time notification system
+
+#### 🎨 Modern SaaS Design
+- **Color Scheme**: White + Green (#22c55e primary)
+- **Design Elements**:
+  - Rounded cards (12px, 16px radius)
+  - Soft shadows for depth
+  - Smooth animations and transitions
+  - Clean spacing and typography
+  - Responsive mobile-first design
+  - Dark mode support
+- **UI Components**:
+  - Minimal sidebar navigation
+  - Cleaner data tables
+  - Professional card layouts
+  - Better visual hierarchy
+  - Smooth hover states
+
+---
+
+## 🛠️ Technology Stack
 
 ### Frontend
-- HTML5, CSS3, JavaScript (ES6+)
-- Chart.js for data visualization
-- Responsive design with CSS Grid/Flexbox
+- **React** 19.2.4 - UI Framework
+- **React Router** 7.13.2 - Client-side routing
+- **Axios** 1.14.0 - HTTP client
+- **Chart.js** 4.5.1 - Data visualization
+- **Framer Motion** 12.38.0 - Animations
+- **Lucide React** 1.7.0 - Icon library
+- **html5-qrcode** 2.3.8 - QR code scanning
+- **jsPDF** 2.5.1 - PDF generation
+- **html2canvas** 1.4.1 - HTML to image conversion
+- **xlsx** 0.18.5 - Excel file generation
+- **React Toastify** 11.0.5 - Toast notifications
 
 ### Backend
-- **FastAPI** - Modern Python web framework
-- **MongoDB** - NoSQL database
-- **Motor** - Async MongoDB driver
-- **PyMongo** - MongoDB driver
-- **JWT** - JSON Web Tokens for authentication
-- **Pydantic** - Data validation
-- **Uvicorn** - ASGI server
+- **FastAPI** 0.104.1 - Python web framework
+- **Uvicorn** 0.24.0 - ASGI server
+- **MongoDB** 4.6.0 - Document database
+- **Motor** 3.3.2 - Async MongoDB driver
+- **Pydantic** 1.10.13 - Data validation
+- **JWT** - Authentication
+- **reportlab** 4.0.9 - PDF generation
+- **openpyxl** 3.1.2 - Excel files
+- **pandas** 2.1.3 - Data processing
+- **qrcode** 7.4.2 - QR code generation
 
-## Prerequisites
+---
 
+## 📦 Installation & Setup
+
+### Prerequisites
+- Node.js 16+ and npm
 - Python 3.8+
-- MongoDB (local installation or MongoDB Atlas)
-- Modern web browser
-
-## Installation & Setup
-
-### Backend Setup
-
-1. **Navigate to backend directory:**
-   ```bash
-   cd backend
-   ```
-
-2. **Create virtual environment:**
-   ```bash
-   python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
-   ```
-
-3. **Install dependencies:**
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-4. **Configure environment variables:**
-   Create a `.env` file in the backend directory with the following content:
-   ```env
-   # MongoDB Configuration
-   MONGODB_URL=mongodb://localhost:27017
-   DATABASE_NAME=inventory_db
-
-   # JWT Configuration
-   SECRET_KEY=your-secret-key-here-change-in-production-make-it-very-long-and-random
-
-   # Server Configuration
-   HOST=0.0.0.0
-   PORT=8080
-
-   # CORS Configuration (comma-separated URLs)
-   ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://localhost:5500,http://127.0.0.1:5500,http://localhost:8080
-   ```
-
-5. **Start the backend server:**
-   ```bash
-   python main.py
-   ```
-   The API will be available at http://localhost:8080
+- MongoDB 4.4+
 
 ### Frontend Setup
+```bash
+cd frontend-react
+npm install
+npm run dev
+```
 
-1. **Navigate to frontend directory:**
-   ```bash
-   cd frontend
-   ```
+### Backend Setup
+```bash
+cd backend
+python -m venv venv
+source venv/bin/activate  # On Windows: venv\Scripts\activate
+pip install -r requirements.txt
+python main.py
+```
 
-2. **Serve the frontend:**
-   - Use any static file server or open directly in browser
-   - For development, you can use Python's built-in server:
-     ```bash
-     python -m http.server 3000
-     ```
-   - Or use VS Code Live Server extension
+---
 
-3. **Access the application:**
-   - Frontend: http://localhost:3000/login.html
-   - Backend API: http://localhost:8080
-   - API Documentation: http://localhost:8080/docs
+## 📋 Project Structure
 
-## Usage
+```
+inventra/
+├── frontend-react/          # React SPA
+│   ├── src/
+│   │   ├── pages/          # Page components
+│   │   │   ├── Dashboard.jsx
+│   │   │   ├── Products.jsx
+│   │   │   ├── QRScanner.jsx       # NEW: QR scanning
+│   │   │   ├── Reports.jsx         # ENHANCED: Multi-format export
+│   │   │   ├── ProfitLossAnalysis.jsx  # NEW: P&L dashboard
+│   │   │   ├── Alerts.jsx          # ENHANCED: Smart alerts
+│   │   │   └── ...
+│   │   ├── components/     # Reusable components
+│   │   │   ├── StoreTypeSelector.jsx   # NEW
+│   │   │   ├── CategorySelector.jsx    # NEW
+│   │   │   └── ...
+│   │   ├── utils/          # Utility functions
+│   │   │   ├── storeConfig.js       # NEW: Store categories
+│   │   │   ├── reportExport.js      # NEW: Export functionality
+│   │   │   └── ...
+│   │   ├── design-system.css        # NEW: Modern SaaS theme
+│   │   └── ...
+│   └── package.json
+│
+└── backend/                 # FastAPI backend
+    ├── models/
+    │   └── models.py       # UPDATED: New models for features
+    ├── routes/             # API endpoints
+    ├── database/           # Database connection
+    └── requirements.txt    # Python dependencies
+```
 
-1. **Register/Login:**
-   - Create a new account or login with existing credentials
-   - JWT tokens are used for authentication
+---
 
-2. **Dashboard:**
-   - View financial metrics and inventory status
-   - Monitor total investment, remaining value, losses, and revenue
+## 🎯 Core Features by Module
 
-3. **Product Management:**
-   - Add new products with cost/selling prices and expiry dates
-   - Edit existing products
-   - Delete products
-   - View products by category
+### Store Management
+- Select store type on login
+- Store-specific category configuration
+- Multi-store support for expansion
 
-4. **Sales:**
-   - Select products and quantities to sell
-   - Process payments (simulated)
-   - View sales history
+### Inventory Management
+- Add products manually or via QR scan
+- Track buying and selling prices
+- Monitor stock levels
+- Expiry date tracking
+- Product categorization
 
-5. **Alerts & Monitoring:**
-   - View expired products
-   - Monitor near-expiry products (within 7 days)
-   - Receive notifications for attention-needed items
+### Scanning & Entry
+- QR/barcode camera scanner
+- Auto-fill product information
+- Bulk product import
+- Quick product creation
 
-6. **Reports:**
-   - Generate daily financial reports
-   - View historical reports
-   - Analyze profit/loss metrics
+### Analytics & Reports
+- Daily, weekly, monthly, yearly reports
+- Export to PDF, Excel, CSV
+- Revenue tracking
+- Profit/Loss analysis
+- Top products analysis
+- Low stock warnings
 
-## Business Logic
+### Financial Analysis
+- Cost price vs selling price tracking
+- Gross profit calculation
+- Net profit after expenses
+- Profit margin analysis
+- Expense tracking
+- Loss due to expiry
 
-### Calculations
-- **Total Investment** = Sum(cost_price × quantity) for all products
-- **Remaining Value** = Sum(price × quantity) for non-expired products
-- **Loss from Expiry** = Sum(cost_price × quantity) for expired products
-- **Total Revenue** = Sum(total_amount) from all sales
-- **Net Profit** = Total Revenue - Total Investment
+### Notifications & Alerts
+- Real-time low stock alerts
+- Expiry date warnings
+- Out of stock notifications
+- Dismissible alerts
+- Alert history
 
-### Product Status
-- **ACTIVE**: Not expired and >7 days until expiry
-- **NEAR_EXPIRY**: 0-7 days until expiry
-- **EXPIRED**: Past expiry date
-- **OUT_OF_STOCK**: Quantity = 0
+---
 
-## API Endpoints
+## 🎨 Design System
 
-### Authentication
-- `POST /auth/register` - Register new user
-- `POST /auth/login` - Login and get JWT token
-- `GET /auth/me` - Get current user info
+### Color Palette
+- **Primary Green**: #22c55e
+- **Primary Dark**: #16a34a
+- **Primary Light**: #dcfce7
+- **Text Primary**: #0f172a
+- **Text Secondary**: #64748b
+- **Background**: #ffffff
+- **Background Light**: #f8fafc
 
-### Products
-- `GET /products` - Get all products
-- `POST /products` - Create new product
-- `GET /products/{id}` - Get product by ID
-- `PUT /products/{id}` - Update product
-- `DELETE /products/{id}` - Delete product
+### Typography
+- **Font**: Inter (system fallback: -apple-system, BlinkMacSystemFont, Segoe UI)
+- **Font Sizes**: 12px - 32px
+- **Font Weights**: 400, 500, 600, 700, 800
 
-### Sales
-- `POST /sales` - Create new sale
-- `GET /sales` - Get all sales
+### Components
+- **Border Radius**: 8px (sm), 12px (md), 16px (lg)
+- **Shadows**: Soft shadows (0.04-0.08 opacity)
+- **Spacing**: 4px, 8px, 12px, 16px, 20px, 24px
 
-### Dashboard
-- `GET /dashboard/summary` - Get dashboard metrics
-- `GET /dashboard/alerts` - Get alerts data
+---
 
-### Reports
-- `POST /reports` - Generate daily report
-- `GET /reports` - Get all reports
+## 🚀 Getting Started Guide
 
-## Security
+### First Time Setup
+1. **Create Account**: Sign up or login
+2. **Select Store Type**: Choose between Grocery, Pharmacy, or Electronics
+3. **Configure Store**: Set store name and preferences
+4. **Add Products**: Manually enter or scan products
+5. **Monitor**: Check dashboard for analytics and alerts
 
-- JWT tokens with 30-minute expiration
+### Daily Workflow
+1. **Check Alerts**: Review low stock and expiry warnings
+2. **Scan Products**: Add new inventory using QR scanner
+3. **Monitor Sales**: Track daily sales and revenue
+4. **Review Reports**: Generate daily reports for analysis
+
+### Weekly/Monthly
+1. **Generate Reports**: Create comprehensive reports
+2. **Analyze P&L**: Review profit and loss trends
+3. **Export Data**: Download reports for accounting
+4. **Plan Inventory**: Adjust stock based on trends
+
+---
+
+## 🔐 Security Features
+
+- JWT authentication
 - Password hashing with bcrypt
-- CORS configured for frontend domains
-- Input validation with Pydantic
+- Secure API endpoints
+- Role-based access control (Admin/User)
+- Data validation with Pydantic
+- CORS protection
 
-## Development
+---
 
-- Backend: Use `uvicorn main:app --reload` for auto-reload
-- Frontend: Use VS Code Live Server or similar
-- API docs available at `/docs` when backend is running
+## 📱 Responsive Design
 
-## Contributing
+- **Desktop**: Full-featured dashboard
+- **Tablet**: Optimized layout with collapsible sidebar
+- **Mobile**: Touch-friendly interface with simplified navigation
 
-1. Fork the repository
-2. Create a feature branch
-3. Make changes
-4. Test thoroughly
-5. Submit a pull request
+---
 
-## License
+## 🌙 Dark Mode
 
-This project is for educational purposes.
+- System preference detection
+- Manual toggle available
+- Smooth transitions
+- All components optimized for both themes
 
-## Demo Credentials
+---
 
-For testing purposes, you can register new users or use the demo credentials if available in the login page.
+## 🤝 Support & Contribution
+
+For support, contact: support@inventra.com
+
+---
+
+## 📄 License
+
+Inventra - All Rights Reserved © 2026
+
+---
+
+## 🎓 Learning Resources
+
+- [FastAPI Documentation](https://fastapi.tiangolo.com/)
+- [React Documentation](https://react.dev)
+- [MongoDB Documentation](https://docs.mongodb.com/)
+- [Chart.js Documentation](https://www.chartjs.org/)
+
+---
+
+**Inventra v1.0** - Intelligent Multi-Store Inventory Management Platform
+Transform your inventory management with AI-driven insights and smart automation.
